@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Vic3ModManager.Export"
+             x:CompileBindings="False">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="24,21" RowSpacing="16">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="heading" Text="Export" />
+                <TextBlock x:Name="ProjectName" Classes="muted" />
+            </StackPanel>
+            <TextBlock x:Name="ProjectCounts" Grid.Column="1" Classes="muted" VerticalAlignment="Center" />
+        </Grid>
+
+        <Border Grid.Row="1" Classes="panel" Padding="16">
+            <StackPanel Spacing="9">
+                <TextBlock Classes="section" Text="Victoria 3 mod directory" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <TextBox x:Name="ExportPathTextBox" PlaceholderText="Choose the mod directory" TextChanged="ExportPathChanged" />
+                    <Button Grid.Column="1" x:Name="BrowseDirectoryButton" Content="Browse…" Click="BrowseDirectory_Click" />
+                    <Button Grid.Column="2" x:Name="DefaultDirectoryButton" Content="Default" Click="DefaultDirectory_Click" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <TextBlock Classes="label" Text="Output folder" />
+                    <SelectableTextBlock Grid.Column="1" x:Name="OutputPath" TextWrapping="Wrap" FontSize="13" Foreground="#D9D9D9" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,2,0,0">
+                    <TextBlock x:Name="ConversionInfo" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" />
+                    <Button Grid.Column="1" x:Name="CancelExportButton" Content="Cancel" Click="CancelExport_Click" IsEnabled="False" />
+                    <Button Grid.Column="2" x:Name="BeginExportButton" Content="Export mod" Classes="primary" Click="BeginExport_Click" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Classes="panel" Padding="19">
+            <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="9">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="section" Text="Export log" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" x:Name="OpenOutputButton" Content="Open output folder" Click="OpenOutput_Click" IsEnabled="False" />
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBlock x:Name="ExportStatus" Text="Ready to export" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" x:Name="ExportPercentage" Classes="muted" Text="0%" VerticalAlignment="Center" />
+                </Grid>
+                <Border Grid.Row="2" Background="#252729" CornerRadius="4" Padding="10">
+                    <ScrollViewer x:Name="ExportLogScrollView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <SelectableTextBlock x:Name="ExportLogTextBlock" FontSize="12" TextWrapping="Wrap" Foreground="#D3D6D6" />
+                    </ScrollViewer>
+                </Border>
+                <ProgressBar Grid.Row="3" x:Name="ExportProgressBar" Height="12" Minimum="0" Maximum="100" Value="0" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

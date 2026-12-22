@@ -1,0 +1,38 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WaylandProbe.MainWindow"
+        Title="Vic3ModHelper — platform prototype"
+        Width="760" Height="590" MinWidth="520" MinHeight="440">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="24" RowSpacing="16">
+        <StackPanel Spacing="6">
+            <TextBlock Text="Vic3ModHelper" FontSize="26" FontWeight="Bold" />
+            <TextBlock Text="Desktop compatibility prototype" FontSize="15" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="2*,*" ColumnSpacing="16">
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                <TextBlock Text="Album title" FontWeight="SemiBold" />
+                <TextBox x:Name="AlbumTitle" Grid.Row="1" Text="Victoria 3 — Музыка" />
+                <Border Grid.Row="2" BorderThickness="1" BorderBrush="#515151" CornerRadius="6" Padding="8">
+                    <ScrollViewer x:Name="TrackScroll" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="TrackList" Spacing="6" />
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+
+            <StackPanel Grid.Column="1" Spacing="8">
+                <TextBlock Text="Cover preview" FontWeight="SemiBold" />
+                <Image x:Name="CoverPreview" Source="avares://WaylandProbe/Assets/vinyl-disc.png"
+                       Height="120" Stretch="Uniform" />
+                <Button Content="Open files…" Click="OpenFiles_Click" HorizontalAlignment="Stretch" />
+                <Button Content="Choose folder…" Click="ChooseFolder_Click" HorizontalAlignment="Stretch" />
+                <Button Content="Save file…" Click="SaveFile_Click" HorizontalAlignment="Stretch" />
+                <Button Content="Show dialog" Click="ShowDialog_Click" HorizontalAlignment="Stretch" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="2" Background="#303030" CornerRadius="6" Padding="12">
+            <TextBlock x:Name="Status" Text="Ready" TextWrapping="Wrap" />
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Vic3ModManager.Home"
+             x:CompileBindings="False">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="25,23" MaxWidth="1050" Spacing="19">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="5">
+                    <TextBlock Classes="heading" Text="Home" />
+                    <TextBlock Classes="muted" Text="Create a music mod, reopen a project, or import an existing Victoria 3 mod." />
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="NewProjectButton" Content="New project" Click="NewProject_Click" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                <Border Classes="panel">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="FormTitle" Classes="section" Text="New mod" />
+                        <StackPanel Spacing="5">
+                            <TextBlock Classes="label" Text="Mod name" />
+                            <TextBox x:Name="ModName" PlaceholderText="My music mod" TextChanged="FormChanged" />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Classes="label" Text="Description" />
+                            <TextBox x:Name="ModDescription" PlaceholderText="Describe your mod" AcceptsReturn="True"
+                                     TextWrapping="Wrap" MinHeight="86" TextChanged="FormChanged" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+                            <StackPanel Spacing="5">
+                                <TextBlock Classes="label" Text="Version" />
+                                <TextBox x:Name="ModVersion" PlaceholderText="1.0" TextChanged="FormChanged" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock Classes="label" Text="Default language" />
+                                <ComboBox x:Name="DefaultLanguageSelector" HorizontalAlignment="Stretch" SelectionChanged="LanguageChanged" />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel Orientation="Horizontal">
+                            <Button Classes="primary" x:Name="CreateModButton" Content="Create mod" Click="CreateMod_Click" />
+                            <Button Classes="primary" x:Name="UpdateModButton" Content="Update mod data" Click="UpdateMod_Click" IsVisible="False" />
+                            <Button x:Name="CancelNewButton" Content="Cancel" Click="CancelNew_Click" Margin="8,0,0,0" IsVisible="False" />
+                        </WrapPanel>
+                        <TextBlock Classes="muted" x:Name="DraftStatus" TextWrapping="Wrap" IsVisible="False" />
+                        <StackPanel x:Name="ProjectSummary" IsVisible="False" Spacing="5">
+                            <Border Height="1" Background="#545658" Margin="0,2" />
+                            <TextBlock x:Name="SummaryCounts" TextWrapping="Wrap" FontWeight="SemiBold" />
+                            <TextBlock x:Name="SummaryAlbums" Classes="muted" FontSize="13" />
+                            <TextBlock x:Name="SummarySource" Foreground="#B9BBBB" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" IsVisible="False" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Classes="panel">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="section" Text="Saved projects" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="Refresh" Click="Refresh_Click" Padding="10,6" />
+                        </Grid>
+                        <Grid MinHeight="108">
+                            <ListBox x:Name="PreviousModsList" Height="116" SelectionChanged="SavedSelectionChanged" />
+                            <TextBlock x:Name="NoSavedProjects" Classes="muted" Text="No saved projects" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        </Grid>
+                        <WrapPanel>
+                            <Button x:Name="LoadProjectButton" Content="Load project" Click="LoadProject_Click" IsEnabled="False" />
+                            <Button Content="Browse JSON…" Click="BrowseProject_Click" Margin="8,0,0,0" />
+                        </WrapPanel>
+                        <Border Height="1" Background="#545658" Margin="0,3" />
+                        <TextBlock Classes="section" Text="Import existing mod" />
+                        <TextBlock Classes="muted" Text="Select an installed music mod or browse its folder." />
+                        <ComboBox x:Name="InstalledModsList" HorizontalAlignment="Stretch" PlaceholderText="Select installed music mod"
+                                  SelectionChanged="InstalledSelectionChanged" />
+                        <WrapPanel>
+                            <Button Classes="primary" x:Name="ImportSelectedButton" Content="Import selected" Click="ImportSelected_Click" IsEnabled="False" />
+                            <Button Content="Browse folder…" Click="BrowseMod_Click" Margin="8,0,0,0" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

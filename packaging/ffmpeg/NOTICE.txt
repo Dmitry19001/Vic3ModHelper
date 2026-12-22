@@ -1,0 +1,14 @@
+Vic3ModHelper includes the FFmpeg and ffprobe command-line programs, built
+from FFmpeg 9.1 with libvorbis 1.3.7 and libogg 1.3.6.
+
+FFmpeg website: https://ffmpeg.org/
+FFmpeg license: GNU Lesser General Public License, version 2.1 or later.
+The build uses the LGPL configuration, with GPL and nonfree components disabled.
+libvorbis and libogg use BSD-style licenses. See the licenses directory.
+
+The matching unmodified upstream sources, source checksums and build scripts
+are provided in Vic3ModHelper-FFmpeg-9.1-source.tar.gz alongside the application
+release packages. Distribute that archive alongside any redistributed bundle.
+
+The application launches these executables as separate processes. Users can
+select other compatible FFmpeg and ffprobe executables in Settings.

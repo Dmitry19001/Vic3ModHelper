@@ -1,41 +1,43 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
-    <PlatformTarget>x64</PlatformTarget>
-    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
     <Title>Victoria 3 Mod Manager</Title>
     <AssemblyVersion>0.2.1</AssemblyVersion>
     <FileVersion>0.2.1</FileVersion>
-    <Platforms>AnyCPU;x64</Platforms>
-    <PackageIcon>Vic3ModManagerIcon.png</PackageIcon>
-    <PackAsTool>False</PackAsTool>
+    <AvaloniaVersion>12.2.2</AvaloniaVersion>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="Icons\Vic3ModManagerIcon.png" />
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Wayland" Version="$(AvaloniaVersion)" />
+    <ProjectReference Include="../Vic3ModManager.Core/Vic3ModManager.Core.csproj" />
+    <AvaloniaResource Include="Icons/**" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(FfmpegBundleDirectory)' != ''">
+    <Content Include="$(FfmpegBundleDirectory)/**/*" Link="ffmpeg/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="ValidateFfmpegBundle" BeforeTargets="ComputeFilesToPublish" Condition="'$(FfmpegBundleDirectory)' != ''">
+    <Error Condition="'$(RuntimeIdentifier)' != 'linux-x64' And '$(RuntimeIdentifier)' != 'win-x64'"
+           Text="The FFmpeg bundle is available for linux-x64 and win-x64." />
+    <PropertyGroup>
+      <FfmpegExecutableExtension Condition="'$(RuntimeIdentifier)' == 'win-x64'">.exe</FfmpegExecutableExtension>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(FfmpegBundleDirectory)/bin/ffmpeg$(FfmpegExecutableExtension)') Or !Exists('$(FfmpegBundleDirectory)/bin/ffprobe$(FfmpegExecutableExtension)')"
+           Text="The FFmpeg bundle must contain both executables for the selected runtime." />
+    <Error Condition="!Exists('$(FfmpegBundleDirectory)/NOTICE.txt') Or !Exists('$(FfmpegBundleDirectory)/BUILD-INFO.txt') Or !Exists('$(FfmpegBundleDirectory)/licenses/FFmpeg-LGPL-2.1.txt') Or !Exists('$(FfmpegBundleDirectory)/licenses/libogg.txt') Or !Exists('$(FfmpegBundleDirectory)/licenses/libvorbis.txt')"
+           Text="The FFmpeg bundle must include its build information and license notices." />
+  </Target>
+
+  <!-- The remaining WPF editors and media adapters are migration references until their milestones. -->
   <ItemGroup>
-    <Resource Include="Icons\edit.png" />
-    <Resource Include="Icons\recycle-bin.png" />
-    <Resource Include="Icons\vinyl-disc.png" />
-    <Resource Include="Icons\check.png" />
-	<Resource Include="Icons\close.png" />
-	<Resource Include="Icons\settings.png" />
-    <Resource Include="Icons\Vic3ModManagerIcon.png" />
+    <Compile Remove="**/*.xaml.cs;Pages/CustomPage.cs;Essentials/**/*.cs;RoutedEventArgs/**/*.cs" />
   </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="CSharpImageLibrary" Version="4.2.0" />
-    <PackageReference Include="FFMpegCore" Version="5.1.0" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="Ookii.Dialogs.Wpf" Version="5.0.1" />
-    <PackageReference Include="Pfim" Version="0.11.2" />
-    <PackageReference Include="TagLibSharp" Version="2.3.0" />
-  </ItemGroup>
-
 </Project>

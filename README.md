@@ -1,5 +1,16 @@
 # Vic3ModHelper
 
+## Experimental branch
+
+The desktop application has moved to Avalonia 12 and .NET 10. The Linux target is native Wayland on CachyOS/KDE, and the same project builds for Windows x64. The current preview supports creating, saving, opening, switching and importing music-mod projects, including installed Workshop mods. Music Manager supports creating, renaming and deleting albums, importing multiple OGG/MP3 tracks, editing their titles, relinking audio, removing tracks, and selecting, displaying and replacing PNG/JPEG/DDS album covers. The core export service now converts MP3 to Vorbis and PNG/JPEG to DDS with portable media preparation, FFmpeg discovery and cancellation. Localization Manager supports editing translated titles, adding built-in and custom languages, renaming and deleting languages, and saving and exporting localized projects. The Export page supports destination selection, MP3 conversion choices, progress and cancellation, and confirmed replacement of existing exports. The Linux native Wayland and Windows x64 previews include a compact FFmpeg 9.1 bundle for offline MP3 conversion. Victoria 3 in-game verification, native Windows acceptance and release automation remain pending.
+
+- [Current desktop application and build instructions](Vic3ModManager/README.md)
+- [Cross-platform migration plan](CROSS_PLATFORM_PLAN.md)
+- [Bundled FFmpeg build and packaging instructions](packaging/ffmpeg/README.md)
+- [Original implementation inventory](IMPLEMENTATION.md)
+
+## Original Windows release
+
 Vic3ModManager is a tool designed to enhance the Victoria 3 gaming experience by allowing users to easily create and manage custom music mods. This tool streamlines the mod creation process, making it accessible for newcomers and those who don't want to spend much time doing routine things.
 
 ## Features

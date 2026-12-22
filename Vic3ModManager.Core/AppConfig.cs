@@ -1,0 +1,49 @@
+using Newtonsoft.Json;
+using System.Text;
+using Vic3ModManager.Essentials;
+
+namespace Vic3ModManager;
+
+public sealed class AppConfig
+{
+    private const string AppConfigVersion = "0.2";
+    private static readonly Lazy<AppConfig> Default = new(() => Load(ApplicationPaths.ForCurrentUser().ConfigurationFile,
+        Path.Combine(Environment.CurrentDirectory, "config.json")));
+
+    private string configPath = ApplicationPaths.ForCurrentUser().ConfigurationFile;
+
+    public string ConfigVersion { get; set; } = AppConfigVersion;
+    public bool AskForConversionConfirm { get; set; } = true;
+    public bool AutoSaveIsEnabled { get; set; } = true;
+    public string FfmpegDirectory { get; set; } = string.Empty;
+    public string ExportDirectory { get; set; } = string.Empty;
+    public GameLanguages.DefaultLanguages ModDefaultLanguage { get; set; } = GameLanguages.DefaultLanguages.English;
+    public static AppConfig Instance => Default.Value;
+
+    public static AppConfig CreateDefault(string configurationFile) => new() { configPath = Path.GetFullPath(configurationFile) };
+
+    public static AppConfig Load(string configurationFile, string? legacyFile = null)
+    {
+        string path = Path.GetFullPath(configurationFile);
+        string? source = File.Exists(path) ? path : legacyFile;
+        if (source is null || !File.Exists(source)) return CreateDefault(path);
+
+        AppConfig config = JsonConvert.DeserializeObject<AppConfig>(File.ReadAllText(source))
+            ?? throw new InvalidDataException($"Unable to load settings from '{source}'.");
+        config.configPath = path;
+
+        if (!File.Exists(path) || config.ConfigVersion != AppConfigVersion)
+        {
+            config.ConfigVersion = AppConfigVersion;
+            config.Save();
+        }
+
+        return config;
+    }
+
+    public void Save()
+    {
+        string json = JsonConvert.SerializeObject(this, Formatting.None);
+        AtomicFile.WriteAllText(configPath, json, new UTF8Encoding(false));
+    }
+}

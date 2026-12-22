@@ -1,0 +1,142 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Vic3ModManager.MusicManager"
+             x:CompileBindings="False">
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="9,8" />
+        </Style>
+        <Style Selector="ListBox#TracksList ListBoxItem">
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,*" Margin="24,21" RowSpacing="16">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="heading" Text="Music Manager" />
+                <TextBlock x:Name="ProjectName" Classes="muted" />
+            </StackPanel>
+            <TextBlock x:Name="ProjectCounts" Grid.Column="1" Classes="muted" VerticalAlignment="Center" />
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="240,*" ColumnSpacing="15">
+            <Border Classes="panel" Padding="14">
+                <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="9">
+                    <TextBlock Classes="section" Text="Albums" />
+                    <TextBox Grid.Row="1" x:Name="NewAlbumTitle" PlaceholderText="New album title" TextChanged="NewAlbumTitle_Changed" KeyDown="NewAlbumTitle_KeyDown" />
+                    <Button Grid.Row="2" x:Name="CreateAlbumButton" Content="Create album" Classes="primary" HorizontalAlignment="Stretch"
+                            IsEnabled="False" Click="CreateAlbum_Click" />
+                    <Grid Grid.Row="3">
+                        <ListBox x:Name="AlbumsList" SelectionChanged="AlbumSelectionChanged" Background="Transparent">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="62,*" ColumnSpacing="10">
+                                        <Border Background="#242628" CornerRadius="4" Width="62" Height="35" VerticalAlignment="Center" ClipToBounds="True" ToolTip.Tip="{Binding CoverHint}">
+                                            <Grid>
+                                                <Image Source="avares://Vic3ModManager/Icons/vinyl-disc.png" Width="26" Height="26" IsVisible="{Binding !HasCover}" />
+                                                <Image Source="{Binding Cover}" Stretch="Uniform" IsVisible="{Binding HasCover}" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                            <TextBlock Text="{Binding TrackCount}" Classes="muted" FontSize="12" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="NoAlbums" Classes="muted" Text="No albums" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Classes="panel" Padding="19">
+                <Grid>
+                    <TextBlock x:Name="NoSelectedAlbum" Classes="muted" Text="Create or select an album to begin." HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Grid x:Name="AlbumEditor" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="9" IsVisible="False">
+                        <StackPanel Spacing="7">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <TextBlock Classes="section" Text="Album details" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" x:Name="DeleteAlbumButton" Content="Delete album" Click="DeleteAlbum_Click" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,190" ColumnSpacing="12">
+                                <StackPanel Spacing="5">
+                                    <TextBlock x:Name="AlbumTitleLabel" Classes="label" Text="Album title" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBox x:Name="AlbumTitleInput" TextChanged="AlbumTitle_Changed" KeyDown="AlbumTitle_KeyDown" />
+                                        <Button Grid.Column="1" x:Name="RenameAlbumButton" Content="Rename" Click="RenameAlbum_Click" IsEnabled="False" />
+                                    </Grid>
+                                    <TextBlock x:Name="TitleEditStatus" Classes="muted" FontSize="12" IsVisible="False" />
+                                    <TextBlock x:Name="AlbumIdentifier" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Classes="label" Text="Album cover" />
+                                    <Grid ColumnDefinitions="108,*" ColumnSpacing="6">
+                                        <Border Background="#242628" CornerRadius="4" Width="108" Height="61" ClipToBounds="True">
+                                            <Grid>
+                                                <Image x:Name="CoverPlaceholder" Source="avares://Vic3ModManager/Icons/vinyl-disc.png" Width="36" Height="36" />
+                                                <Image x:Name="CoverPreviewImage" Stretch="Uniform" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                            <Button x:Name="ChooseCoverButton" Content="Choose…" Padding="6,4" HorizontalAlignment="Stretch" Click="ChooseCover_Click" />
+                                            <Button x:Name="RemoveCoverButton" Content="Remove" Padding="6,4" HorizontalAlignment="Stretch" Click="RemoveCover_Click" IsEnabled="False" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock x:Name="CoverName" Foreground="#B9BBBB" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="CoverInfo" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <Grid Grid.Row="1" RowDefinitions="Auto,Auto" RowSpacing="9">
+                            <Border Height="1" Background="#545658" VerticalAlignment="Top" />
+                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                <TextBlock Classes="section" Text="Tracks" />
+                                <TextBlock Grid.Column="1" x:Name="TrackCountLabel" Classes="muted" VerticalAlignment="Center" />
+                                <Button Grid.Column="2" x:Name="AddTracksButton" Content="Add tracks…" Classes="primary" Click="AddTracks_Click" />
+                            </Grid>
+                        </Grid>
+
+                        <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="5">
+                            <Grid ColumnDefinitions="*,84,72" ColumnSpacing="10" Margin="9,0">
+                                <TextBlock Classes="label" Text="Title" />
+                                <TextBlock Grid.Column="1" Classes="label" Text="Duration" />
+                                <TextBlock Grid.Column="2" Classes="label" Text="Format" />
+                            </Grid>
+                            <Grid Grid.Row="1">
+                                <ListBox x:Name="TracksList" Background="#292B2D" SelectionChanged="TrackSelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid ColumnDefinitions="*,84,72" ColumnSpacing="10" ToolTip.Tip="{Binding Details}">
+                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Duration}" Classes="muted" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Format}" Classes="muted" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="NoTracks" Classes="muted" Text="No tracks in this album" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                            </Grid>
+                        </Grid>
+                        <StackPanel Grid.Row="3" x:Name="TrackEditor" Spacing="6" IsVisible="False">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <TextBlock x:Name="TrackTitleLabel" Classes="label" VerticalAlignment="Center" Text="Track title" />
+                                <TextBox Grid.Column="1" x:Name="TrackTitleInput" TextChanged="TrackTitle_Changed" KeyDown="TrackTitle_KeyDown" />
+                                <Button Grid.Column="2" x:Name="RenameTrackButton" Content="Rename" Click="RenameTrack_Click" IsEnabled="False" />
+                            </Grid>
+                            <TextBlock x:Name="TrackEditStatus" Classes="muted" FontSize="12" IsVisible="False" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <TextBlock x:Name="TrackSourceLabel" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" x:Name="RelinkTrackButton" Content="Relink audio…" Padding="10,7" Click="RelinkTrack_Click" />
+                                <Button Grid.Column="2" x:Name="RemoveTrackButton" Content="Remove track" Padding="10,7" Click="RemoveTrack_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

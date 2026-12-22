@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Vic3ModManager.Windows.CustomMessageBox"
+        Width="480" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" KeyDown="Dialog_KeyDown">
+    <StackPanel Margin="24" Spacing="20">
+        <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto">
+            <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="15" />
+        </ScrollViewer>
+        <WrapPanel x:Name="Buttons" HorizontalAlignment="Right" Orientation="Horizontal" />
+    </StackPanel>
+</Window>
