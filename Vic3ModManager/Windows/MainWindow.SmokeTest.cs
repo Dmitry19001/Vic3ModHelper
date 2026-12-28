@@ -27,6 +27,7 @@ public partial class MainWindow
             await SaveProjectAsync();
             Check(!home.HasPendingChanges && !File.Exists(Projects.GetPath("Smoke Test Alpha")) &&
                 Projects.Load("Smoke_Test_Renamed").DefaultLanguage == GameLanguages.DefaultLanguages.Russian, "Metadata update and save");
+            await TestAssistantAsync();
             Mod first = ModManager.CurrentMod!;
 
             await BeginNewProjectAsync();

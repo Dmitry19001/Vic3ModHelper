@@ -159,10 +159,14 @@ public partial class Export : UserControl
         AppendLog(Tr("CancellationRequested"));
     }
 
-    private async Task StartExportAsync()
+    internal string Destination => ExportDestination.GetDirectory(ExportPathTextBox.Text ?? string.Empty, projectName);
+
+    internal Task StartExportAsync() => StartExportAsync(default);
+
+    internal async Task StartExportAsync(CancellationToken token)
     {
         if (IsExporting) return;
-        using var cancellation = new CancellationTokenSource();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         activeExport = cancellation;
         LastResult = null;
         ResetLog();

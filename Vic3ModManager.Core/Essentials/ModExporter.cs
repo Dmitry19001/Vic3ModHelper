@@ -46,6 +46,12 @@ public sealed class ModExporter
         Task.Run(() => ExportAsync(mod, destinationDirectory, cancellationToken: cancellationToken), cancellationToken)
             .GetAwaiter().GetResult();
 
+    public static void ValidateProject(Mod mod, CancellationToken token = default)
+    {
+        PrepareValidated(mod, new ModExportOptions(RequireTracks: true), token);
+        _ = CreateMetadata(mod);
+    }
+
     public async Task<ModExportResult> ExportAsync(Mod mod, string destinationDirectory, string? ffmpegDirectory = null,
         IProgress<ExportMediaProgress>? progress = null, CancellationToken cancellationToken = default,
         ModExportOptions? options = null, IProgress<ExportStageProgress>? stageProgress = null)
@@ -58,15 +64,7 @@ public sealed class ModExporter
         stageProgress?.Report(new ExportStageProgress(0, 0, Tr("Validating")));
         ExportDestination.Validate(mod, destination, options.ReplaceExisting);
         bool replaceExisting = options.ReplaceExisting && Directory.Exists(destination);
-        string modName = StringHelpers.FormatString(mod.Name);
-        if (string.IsNullOrWhiteSpace(modName)) throw new InvalidDataException(Tr("EmptyModName"));
-        modName = MusicProjectEntries.PortableFileStem(modName);
-        ExportData data = Prepare(mod, options, cancellationToken);
-        int tracks = data.Categories.Sum(category => category.TrackIds.Count);
-        if (options.RequireTracks && tracks == 0)
-            throw new InvalidDataException(data.SkippedTracks == 0 ? Tr("NeedTrack") : Tr("NoExportTracks"));
-        ValidateOutputPaths(data, modName);
-        ValidateCopiedMedia(data, cancellationToken);
+        var (data, modName, tracks) = PrepareValidated(mod, options, cancellationToken);
         JObject metadata = CreateMetadata(mod);
         FfmpegInstallation? ffmpeg = null;
         int audioConversions = data.Files.Values.Count(file => file.Action == ExportFileAction.ConvertAudio);
@@ -183,6 +181,20 @@ public sealed class ModExporter
             if (ConvertAudio(song, facts)) count++;
         }
         return count;
+    }
+
+    private static (ExportData Data, string ModName, int Tracks) PrepareValidated(Mod mod, ModExportOptions options, CancellationToken cancellationToken)
+    {
+        string modName = StringHelpers.FormatString(mod.Name);
+        if (string.IsNullOrWhiteSpace(modName)) throw new InvalidDataException(Tr("EmptyModName"));
+        modName = MusicProjectEntries.PortableFileStem(modName);
+        ExportData data = Prepare(mod, options, cancellationToken);
+        int tracks = data.Categories.Sum(category => category.TrackIds.Count);
+        if (options.RequireTracks && tracks == 0)
+            throw new InvalidDataException(data.SkippedTracks == 0 ? Tr("NeedTrack") : Tr("NoExportTracks"));
+        ValidateOutputPaths(data, modName);
+        ValidateCopiedMedia(data, cancellationToken);
+        return (data, modName, tracks);
     }
 
     private static ExportData Prepare(Mod mod, ModExportOptions options, CancellationToken cancellationToken)

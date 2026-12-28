@@ -4,7 +4,7 @@ Milestone 3 converts the main `Vic3ModManager` project to Avalonia 12.2.2 and .N
 
 ## Interface language
 
-Version 0.3 supports English, Russian (Русский) and Finnish (Suomi). On first use the app follows the desktop language and falls back to English. Open **Settings → Interface language** to change it. With autosave enabled the change takes effect immediately. With autosave disabled, choose **Save settings** to apply it or close and discard the change. The preference is stored in the user configuration.
+Version 0.4 supports English, Russian (Русский) and Finnish (Suomi). On first use the app follows the desktop language and falls back to English. Open **Settings → Interface language** to change it. With autosave enabled the change takes effect immediately. With autosave disabled, choose **Save settings** to apply it or close and discard the change. The preference is stored in the user configuration.
 
 Switching languages keeps your current project and pending title edits. It leaves music titles, game identifiers and the default language for new mods unchanged. Use **Localization Manager → Add language…** to add mod translations separately. Russian exports use `l_russian`. The Finnish preset writes `l_finnish` for mods that define that language. Finnish export and reimport have been tested in Vic3ModHelper. In-game support for that custom identifier is unverified.
 
@@ -22,6 +22,12 @@ The 0.3.0 Release build passed 83 regression tests and 200 packaged AppImage che
 - Shared owner-modal confirmation and error dialogs. The audio-conversion choices are available for the upcoming export migration.
 
 Music Manager includes the milestone 4.1 album editor, milestone 4.2 track editor and milestone 4.3 album cover editor. Select an album from the list to display its localized title, identifiers, cover filename, and tracks with durations and formats. Create a uniquely identified album, rename its title, and delete an album after confirmation. Use **Add tracks…** to select multiple audio or video files, including FLAC, WAV, AAC/M4A, MP3, OGG, Opus, MP4, MKV and WebM. Select a track to edit its default-language title, relink its source audio or remove it after confirmation. Missing audio sources are identified in the editor. The original game identifiers, paths and playback fields are preserved during title edits. New tracks receive unique identifiers and target OGG paths. Original media sources can be saved and reopened. Milestone 4.4 supports conversion during core export preparation. Use **Choose…** beside the album cover preview to select a PNG, JPG, JPEG or DDS file, or **Remove** to clear the reference. The album list and selected-cover preview update together, with actual image dimensions shown in the editor. Missing or unreadable covers display a placeholder and a diagnostic tooltip. Replacements are validated before the saved project path changes. Source media is referenced in place. The Save button indicates pending changes and the project-switch dialog permits saving or restoring the previous saved project. Localization Manager displays a scrollable table of all album, track and additional localization keys with editable language columns. Add built-in or custom languages, rename a column, and delete a column after confirmation. Use Export to choose a destination, review required conversions, export the current project, and monitor progress or cancel. The destination preference is retained after successful export. The remaining original WPF source files are retained as references and excluded from the compiled application.
+
+## Stage 10
+
+The [Codex guide](../CODEX.md) covers local CLI discovery, sign-in, project commands, the optional MCP bridge and the limits of each mode. The sidebar docks on wide windows and overlays the editor on narrower screens. The [desktop smoke test](Windows/MainWindow.AssistantSmokeTest.cs) launches the packaged executable in stdio mode and checks that approved changes appear in the editor.
+
+The 0.4.0 Release build passed 97 local regression tests and 217 packaged AppImage checks on native KDE Wayland. A separate offline check used Codex CLI 0.180.0 with a synthetic project and local test provider. It verified the 12-tool allowlist, a staged album creation, the tool response and streamed text. Live account sign-in and hosted inference remain unverified.
 
 ## Stage 9
 
@@ -62,14 +68,14 @@ The optional audio host loads the installed x64 FMOD Core 2.02 library in a sepa
 
 ### Verify the preview
 
-Use a local Ogg longer than 21 seconds and an installed Victoria 3 game. The UI test uses temporary preferences, mutes the preview and checks transport controls. On Linux it also uses temporary links to check manual selection and runtime replacement. Run the local 0.3.0 package from the repository root.
+Use a local Ogg longer than 21 seconds and an installed Victoria 3 game. The UI test uses temporary preferences, mutes the preview and checks transport controls. On Linux it also uses temporary links to check manual selection and runtime replacement. Run the local 0.4.0 package from the repository root.
 
 ```bash
 export VIC3_UI_TEST_FMOD_AUDIO="$PWD/artifacts/audio-quality/game-test/RadioTapok_High_Quality_Test/music/Blitzkrieg/01_Brestskaya_krepost.ogg"
-env -u DISPLAY artifacts/0.3.0/Vic3ModHelper-0.3.0-linux-x86_64.AppImage --appimage-extract-and-run --smoke-test
+env -u DISPLAY artifacts/0.4.0/Vic3ModHelper-0.4.0-linux-x86_64.AppImage --appimage-extract-and-run --smoke-test
 ```
 
-Set `VIC3_UI_TEST_FMOD_SCREENSHOT` to an output PNG path to capture the dialog. Setting `VIC3_UI_TEST_TUNING_PROJECT` to the RadioTapok 1.6 project JSON enables the optional seven-FLAC editor test. It saves a renamed copy in the temporary project store. Set `VIC3_UI_TEST_TUNING_SCREENSHOT` for the comparison view. The Linux AppImage, Linux archive, Windows ZIP, corresponding FFmpeg source archive and verification logs are under `artifacts/0.3.0/`. The Linux archive runs directly after extraction via `./Vic3ModManager`.
+Set `VIC3_UI_TEST_FMOD_SCREENSHOT` to an output PNG path to capture the dialog. Setting `VIC3_UI_TEST_TUNING_PROJECT` to the RadioTapok 1.6 project JSON enables the optional seven-FLAC editor test. It saves a renamed copy in the temporary project store. Set `VIC3_UI_TEST_TUNING_SCREENSHOT` for the comparison view. The Linux AppImage, Linux archive, Windows ZIP, corresponding FFmpeg source archive and verification logs are under `artifacts/0.4.0/`. The Linux archive runs directly after extraction via `./Vic3ModManager`.
 
 ## Run and build
 
@@ -79,10 +85,10 @@ From the repository root with .NET 10 installed:
 dotnet run --project Vic3ModManager/Vic3ModManager.csproj -c Release
 ```
 
-For the 0.3.0 self-contained packages, first [build the FFmpeg bundles](../packaging/ffmpeg/README.md#build-and-publish) into `artifacts/step7`. With the AppImage tools in `artifacts/tooling`, run the following commands on Linux.
+For the 0.4.0 self-contained packages, first [build the FFmpeg bundles](../packaging/ffmpeg/README.md#build-and-publish) into `artifacts/step7`. With the AppImage tools in `artifacts/tooling`, run the following commands on Linux.
 
 ```bash
-out="$PWD/artifacts/0.3.0"
+out="$PWD/artifacts/0.4.0"
 for rid in linux-x64 win-x64; do
   dotnet publish Vic3ModManager -c Release -r "$rid" --self-contained true \
     -p:FfmpegBundleDirectory="$PWD/artifacts/step7/ffmpeg/$rid" -o "$out/$rid"
@@ -91,7 +97,7 @@ done
 
 bash packaging/package-appimage.sh "$out/linux-x64" \
   artifacts/tooling/appimagetool-x86_64.AppImage \
-  artifacts/tooling/runtime-x86_64 "$out/Vic3ModHelper-0.3.0-linux-x86_64.AppImage"
+  artifacts/tooling/runtime-x86_64 "$out/Vic3ModHelper-0.4.0-linux-x86_64.AppImage"
 ```
 
 Package the complete Linux and Windows publish directories as a tar archive and ZIP respectively. Keep the matching FFmpeg source archive with the packages.
@@ -104,7 +110,7 @@ The automated UI smoke test uses temporary settings and project paths. It exerci
 
 ```bash
 export VIC3_UI_TEST_MOD_DIRECTORY="$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/workshop/content/529340/3104105914"
-env -u DISPLAY artifacts/0.3.0/Vic3ModHelper-0.3.0-linux-x86_64.AppImage --smoke-test
+env -u DISPLAY artifacts/0.4.0/Vic3ModHelper-0.4.0-linux-x86_64.AppImage --smoke-test
 ```
 
 An optional `VIC3_UI_TEST_SCREENSHOT` path saves a PNG of the Home page during the test. Set `VIC3_UI_TEST_LANGUAGE_SCREENSHOTS` to an output directory to capture the Russian settings and Finnish album editor. The test switches back to English using temporary preferences.

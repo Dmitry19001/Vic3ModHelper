@@ -14,6 +14,7 @@
                         <TextBlock Text="Vic3ModHelper" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Button x:Name="AssistantButton" Content="Codex" Click="ToggleAssistant" ToolTip.Tip="{DynamicResource Ui.AiExperimental}" />
                         <TextBlock Text="{DynamicResource Ui.Project}" Classes="muted" VerticalAlignment="Center" />
                         <ComboBox x:Name="ProjectChooser" MinWidth="215" MaxWidth="300" PlaceholderText="{DynamicResource Ui.NoProject}"
                                   SelectionChanged="ProjectChooser_SelectionChanged">
@@ -49,6 +50,8 @@
                 <TextBlock x:Name="StatusText" Text="{DynamicResource Ui.Ready}" TextWrapping="Wrap" FontSize="13" Foreground="#C6C7C8" />
             </Border>
         </Grid>
+        <Border x:Name="ChatShade" Background="#66000000" IsVisible="False" PointerPressed="HideAssistant" />
+        <local:AssistantPanel x:Name="Assistant" IsVisible="False" HorizontalAlignment="Right" Width="388" />
         <local:SettingsOverlay x:Name="Settings" IsVisible="False" />
     </Grid>
 </Window>

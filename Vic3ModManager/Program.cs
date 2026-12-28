@@ -8,6 +8,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "--mcp")
+            return args.Length == 2 ? Assistant.McpBridge.RelayAsync(args[1], Console.OpenStandardInput(),
+                Console.OpenStandardOutput(), default).GetAwaiter().GetResult() : 2;
         if (args.Length is 3 or 4 && args[0] == "--fmod-measure")
         {
             if (args.Length == 4) UiText.SetLanguage(args[3]);

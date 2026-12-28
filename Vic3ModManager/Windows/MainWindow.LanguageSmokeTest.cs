@@ -66,6 +66,6 @@ public partial class MainWindow
             (int)Math.Ceiling(control.Bounds.Height * RenderScaling));
         using var bitmap = new RenderTargetBitmap(size, new Vector(96 * RenderScaling, 96 * RenderScaling));
         bitmap.Render(control);
-        bitmap.Save(Path.Combine(directory, $"{UiText.Language}.png"), PngBitmapEncoderOptions.Default);
+        bitmap.Save(Path.Combine(directory, control == Assistant ? "assistant.png" : $"{UiText.Language}.png"), PngBitmapEncoderOptions.Default);
     }
 }

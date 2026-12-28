@@ -35,11 +35,14 @@ public partial class MainWindow : Window
         localizationManager = new LocalizationManager(this);
         exportPage = new Export(this, config);
         PageHost.Content = home;
+        Assistant.Attach(this, config);
+        SizeChanged += (_, _) => LayoutAssistant();
         ModManager.OnModSwitched += ProjectSwitched;
         Closing += MainWindow_Closing;
         Closed += (_, _) =>
         {
             ModManager.OnModSwitched -= ProjectSwitched;
+            Assistant.Shutdown();
             home.DisposePreviews();
         };
         Opened += (_, _) => Console.WriteLine($"Main window opened at {RenderScaling:P0} scale.");
@@ -63,6 +66,9 @@ public partial class MainWindow : Window
 
     internal void MarkProjectChanged(string message, int? knownLanguages = null)
     {
+        assistantUndo = null;
+        Assistant.UpdateUndo(false);
+        Assistant.RefreshProject();
         modelDirty = true;
         home.RefreshSummary(knownLanguages);
         UpdateSaveButton();
@@ -122,6 +128,7 @@ public partial class MainWindow : Window
     {
         bool hasProject = ModManager.CurrentMod is not null;
         bool editing = hasProject && home is not null && !home.IsCreating;
+        AssistantButton.IsEnabled = editing && !exportOperation;
         SaveProjectButton.IsEnabled = editing && !exportOperation;
         SaveProjectButton.Content = editing && musicManager is not null && HasUnsavedChanges ? Tr("SaveDirty") : Tr("Save");
         MusicNavigation.IsEnabled = editing;
@@ -141,6 +148,9 @@ public partial class MainWindow : Window
 
     private void ProjectSwitched(object? sender, EventArgs e)
     {
+        assistantUndo = null;
+        Assistant.ResetProject();
+        LayoutAssistant();
         // Freeze inherited defaults for this project before the first Save or Discard.
         if (ModManager.CurrentMod is { } opened)
             opened.AudioDefaults ??= new Audio.AudioDefaults(config.VorbisQuality, config.ConversionGainDb);
@@ -235,6 +245,8 @@ public partial class MainWindow : Window
     {
         if (!await ConfirmLeavingDraftAsync()) return;
         Navigate("Home");
+        Assistant.ResetProject();
+        LayoutAssistant();
         home.BeginNew();
         Report(Tr("NewDraft"));
     }
@@ -266,6 +278,7 @@ public partial class MainWindow : Window
             if (choice != DialogChoice.Confirm) return false;
         }
 
+        Vic3ModManager.Assistant.Conversation.MoveProject(Projects, null, mod.Name);
         Projects.Save(mod);
         foreach (Mod open in matching) ModManager.RemoveMod(open);
         ActivateProject(mod);
@@ -294,7 +307,14 @@ public partial class MainWindow : Window
         }
 
         musicManager.ApplyPendingEdits();
+        string previousName = mod.Name;
         Projects.UpdateMetadata(mod, draft.Name, draft.Description, draft.Version, draft.DefaultLanguage);
+        if (previousName != mod.Name)
+        {
+            Assistant.ResetProject();
+            LayoutAssistant();
+            Vic3ModManager.Assistant.Conversation.MoveProject(Projects, previousName, mod.Name);
+        }
         savedSnapshot = ProjectStore.Copy(mod);
         modelDirty = false;
         home.MarkSaved();
@@ -444,6 +464,7 @@ public partial class MainWindow : Window
         musicManager.RefreshLanguage();
         if (currentPage == "Localization Manager") localizationManager.RefreshTable();
         if (currentPage == "Export") exportPage.RefreshLanguage();
+        Assistant.RefreshLanguage();
         UpdateSaveButton();
     }
 

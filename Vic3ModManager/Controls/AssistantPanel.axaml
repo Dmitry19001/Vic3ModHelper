@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Vic3ModManager.AssistantPanel">
+    <UserControl.Styles>
+        <Style Selector="Button">
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="CornerRadius" Value="5" />
+        </Style>
+    </UserControl.Styles>
+    <Border BorderBrush="#4C4E50" BorderThickness="1,0,0,0" Background="#222426" Padding="16">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
+                <StackPanel>
+                    <TextBlock Text="Codex" Classes="section" />
+                    <TextBlock x:Name="ProjectTitle" Foreground="#CBB58F" FontSize="13" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="ProjectCounts" Classes="muted" FontSize="12" />
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="SetupButton" Content="{DynamicResource Ui.Settings}" Click="ToggleSetup" VerticalAlignment="Center" />
+                <Button Grid.Column="2" x:Name="CloseButton" Content="✕" Click="ClosePanel" ToolTip.Tip="{DynamicResource Ui.Close}"
+                        AutomationProperties.Name="{DynamicResource Ui.Close}" VerticalAlignment="Center" />
+            </Grid>
+            <Border Grid.Row="1" Background="#303335" CornerRadius="6" Padding="10,8">
+                <TextBlock x:Name="Status" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Foreground="#D6D9D9" FontSize="13" />
+            </Border>
+            <ScrollViewer Grid.Row="2" x:Name="Transcript" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <StackPanel x:Name="Welcome" Spacing="10" Margin="4,12">
+                        <TextBlock Text="{DynamicResource Ui.AiExperimental}" Classes="section" TextWrapping="Wrap" />
+                        <TextBlock Text="{DynamicResource Ui.AiHint}" TextWrapping="Wrap" />
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="UseExample">
+                            <TextBlock Text="{DynamicResource Ui.AiExample}" TextWrapping="Wrap" />
+                        </Button>
+                        <TextBlock Text="{DynamicResource Ui.AiPrivacy}" Classes="muted" FontSize="13" />
+                    </StackPanel>
+                    <StackPanel x:Name="Bubbles" Spacing="12" />
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="3" x:Name="Composer" Spacing="9">
+                <ProgressBar x:Name="Progress" Height="3" IsIndeterminate="True" IsVisible="False" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" x:Name="Options">
+                    <ComboBox x:Name="ModePicker" HorizontalAlignment="Stretch" SelectedIndex="1" SelectionChanged="ModeChanged"
+                              AutomationProperties.Name="{DynamicResource Ui.AiMode}">
+                        <ComboBoxItem Content="{DynamicResource Ui.AiAsk}" />
+                        <ComboBoxItem Content="{DynamicResource Ui.AiAssist}" />
+                        <ComboBoxItem Content="{DynamicResource Ui.AiAutomatic}" />
+                    </ComboBox>
+                    <Button Grid.Column="1" x:Name="FilesButton" Content="{DynamicResource Ui.AiFiles}">
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuItem Header="{DynamicResource Ui.MediaFiles}" Click="PickFiles" />
+                                <MenuItem Header="{DynamicResource Ui.CoverFiles}" Click="PickFiles" Tag="cover" />
+                                <MenuItem Header="{DynamicResource Ui.AiFolder}" Click="PickFolder" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button Grid.Column="2" x:Name="UndoButton" Content="{DynamicResource Ui.AiUndo}" Click="Undo" IsEnabled="False" />
+                </Grid>
+                <TextBlock x:Name="ModeHint" Classes="muted" FontSize="12" />
+                <Grid x:Name="Attachments" IsVisible="False" ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="FileSummary" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" x:Name="ClearFilesButton" Content="{DynamicResource Ui.Remove}" Click="ClearFiles" />
+                </Grid>
+                <TextBox x:Name="Message" AcceptsReturn="True" MinHeight="76" MaxHeight="140" MaxLength="8000" TextWrapping="Wrap"
+                         PlaceholderText="{DynamicResource Ui.AiMessage}" KeyDown="MessageKeyDown" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Button x:Name="ConnectButton" Content="{DynamicResource Ui.AiConnect}" Click="Connect" />
+                    <Button Grid.Column="1" x:Name="SendButton" Classes="primary" MinWidth="100" Content="{DynamicResource Ui.AiSend}" Click="Send" />
+                </Grid>
+            </StackPanel>
+            <ScrollViewer Grid.Row="2" Grid.RowSpan="2" x:Name="Setup" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="10" Margin="0,0,8,0">
+                    <TextBlock Text="Codex CLI" Classes="label" />
+                    <TextBlock Text="{DynamicResource Ui.AiCliHint}" Classes="muted" FontSize="13" />
+                    <SelectableTextBlock x:Name="CliPath" TextWrapping="Wrap" FontSize="12" />
+                    <WrapPanel>
+                        <Button Content="{DynamicResource Ui.Browse}" Click="PickCli" Margin="0,0,6,0" />
+                        <Button Content="{DynamicResource Ui.AiDetect}" Click="Detect" />
+                    </WrapPanel>
+                    <TextBlock Text="{DynamicResource Ui.AiInstructions}" Classes="label" Margin="0,6,0,0" />
+                    <TextBox x:Name="Instructions" AcceptsReturn="True" MinHeight="90" MaxHeight="200" TextWrapping="Wrap" MaxLength="4000"
+                             PlaceholderText="{DynamicResource Ui.AiInstructionsHint}" />
+                    <WrapPanel>
+                        <Button x:Name="SaveInstructionsButton" Classes="primary" Content="{DynamicResource Ui.Save}" Click="SaveSetup" Margin="0,0,6,0" />
+                        <Button Content="{DynamicResource Ui.AiClear}" Click="ClearConversation" />
+                    </WrapPanel>
+                    <TextBlock Text="MCP" Classes="label" Margin="0,6,0,0" />
+                    <TextBlock Text="{DynamicResource Ui.AiMcpHint}" Classes="muted" FontSize="13" />
+                    <Button x:Name="McpButton" Click="ToggleBridge" Content="{DynamicResource Ui.AiMcpStart}" />
+                    <TextBox x:Name="McpCommand" IsReadOnly="True" IsVisible="False" TextWrapping="Wrap" FontSize="12" />
+                    <TextBlock Text="{DynamicResource Ui.AiPrivacy}" Classes="muted" FontSize="13" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>

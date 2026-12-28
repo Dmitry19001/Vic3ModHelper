@@ -19,7 +19,7 @@ public partial class MusicManager : UserControl
     }
     private sealed record TrackRow(int Index, Song Song, string Title, string Duration, string Format, string Details);
 
-    private static FilePickerFileType AudioFiles => new(Tr("MediaFiles"))
+    internal static FilePickerFileType AudioFiles => new(Tr("MediaFiles"))
     {
         Patterns = new[] { "ogg", "oga", "opus", "mp3", "flac", "wav", "wave", "m4a", "aac", "alac", "aiff", "aif", "aifc",
             "wma", "ape", "wv", "mpc", "tta", "tak", "ac3", "eac3", "dts", "amr", "caf", "au", "dsf", "dff",
@@ -28,7 +28,7 @@ public partial class MusicManager : UserControl
         MimeTypes = ["audio/*", "video/*"]
     };
 
-    private static FilePickerFileType CoverFiles => new(Tr("CoverFiles"))
+    internal static FilePickerFileType CoverFiles => new(Tr("CoverFiles"))
     {
         Patterns = ["*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.dds", "*.DDS"],
         MimeTypes = ["image/png", "image/jpeg", "image/vnd-ms.dds"]
@@ -84,6 +84,8 @@ public partial class MusicManager : UserControl
         if (pendingAlbum is not null) AlbumTitleInput.Text = pendingAlbum;
         if (pendingTrack is not null) TrackTitleInput.Text = pendingTrack;
     }
+
+    internal void ShowAlbum(MusicAlbum album) => PresentAlbums(album, 0);
 
     internal void RefreshCurrentAlbum()
     {
