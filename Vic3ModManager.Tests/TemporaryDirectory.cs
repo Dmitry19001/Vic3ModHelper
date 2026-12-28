@@ -8,7 +8,7 @@ internal sealed class TemporaryDirectory : IDisposable
 
     public TemporaryDirectory() => Directory.CreateDirectory(Root);
 
-    public string GetPath(string relative) => Path.Combine(Root, relative);
+    public string GetPath(string relative) => Path.GetFullPath(relative, Root);
 
     public string WriteText(string relative, string content)
     {

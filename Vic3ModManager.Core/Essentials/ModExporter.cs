@@ -340,8 +340,7 @@ public sealed class ModExporter
             {
                 if (file.Kind == FileKind.Audio)
                 {
-                    using var vorbis = new NVorbis.VorbisReader(file.Source);
-                    if (vorbis.TotalTime <= TimeSpan.Zero) throw new InvalidDataException(Tr("EmptyVorbis"));
+                    if (AudioMetadata.ReadVorbisDuration(file.Source) <= TimeSpan.Zero) throw new InvalidDataException(Tr("EmptyVorbis"));
                 }
                 else DdsCoverDecoder.Read(file.Source);
             }

@@ -5,6 +5,19 @@ namespace Vic3ModManager.Tests;
 
 public sealed class MediaFormatsTests
 {
+    [Theory]
+    [InlineData("silence.ogg", false)]
+    [InlineData("opus.ogg", true)]
+    public void OggProbeReleasesFileImmediately(string fixture, bool requiresConversion)
+    {
+        using var temp = new TemporaryDirectory();
+        string path = temp.GetPath("audio.ogg");
+        File.Copy(MediaConversionTests.Fixture(fixture), path);
+
+        Assert.Equal(requiresConversion, AudioMetadata.RequiresConversion(path));
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
     [FfmpegFact]
     public async Task ImportsAudioAndVideoByContentAndExportsOnlyVorbisAudio()
     {

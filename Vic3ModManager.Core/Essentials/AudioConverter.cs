@@ -24,7 +24,6 @@ internal static class AudioConverter
 
         cancellationToken.ThrowIfCancellationRequested();
         // A successful exit must produce an actual Vorbis stream, not just an Ogg container.
-        using var vorbis = new NVorbis.VorbisReader(destination);
-        if (vorbis.TotalTime <= TimeSpan.Zero) throw new InvalidDataException(Tr("EmptyOutput"));
+        if (AudioMetadata.ReadVorbisDuration(destination) <= TimeSpan.Zero) throw new InvalidDataException(Tr("EmptyOutput"));
     }
 }

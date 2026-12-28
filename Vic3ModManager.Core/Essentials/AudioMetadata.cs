@@ -88,12 +88,19 @@ public static class AudioMetadata
         return vorbis;
     }
 
+    internal static TimeSpan ReadVorbisDuration(string filePath)
+    {
+        // Keep ownership even when NVorbis rejects a non-Vorbis stream during construction.
+        using var stream = File.OpenRead(filePath);
+        using var vorbis = new NVorbis.VorbisReader(stream, closeOnDispose: false);
+        return vorbis.TotalTime;
+    }
+
     private static bool ProbeVorbis(string filePath, out int duration)
     {
         try
         {
-            using var vorbis = new NVorbis.VorbisReader(filePath);
-            double seconds = vorbis.TotalTime.TotalSeconds;
+            double seconds = ReadVorbisDuration(filePath).TotalSeconds;
             if (seconds > 0)
             {
                 duration = ToSeconds(seconds);
