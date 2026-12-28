@@ -2,6 +2,14 @@
 
 Milestone 3 converts the main `Vic3ModManager` project to Avalonia 12.2.2 and .NET 10. The Linux app explicitly selects native Wayland, with Skia rendering and HarfBuzz text shaping. Windows uses Avalonia's standard desktop backend. Both targets reference the same [portable application core](../Vic3ModManager.Core/README.md).
 
+## Interface language
+
+Version 0.3 supports English, Russian (Русский) and Finnish (Suomi). On first use the app follows the desktop language and falls back to English. Open **Settings → Interface language** to change it. With autosave enabled the change takes effect immediately. With autosave disabled, choose **Save settings** to apply it or close and discard the change. The preference is stored in the user configuration.
+
+Switching languages keeps your current project and pending title edits. It leaves music titles, game identifiers and the default language for new mods unchanged. Use **Localization Manager → Add language…** to add mod translations separately. Russian exports use `l_russian`. The Finnish preset writes `l_finnish` for mods that define that language. Finnish export and reimport have been tested in Vic3ModHelper. In-game support for that custom identifier is unverified.
+
+The 0.3.0 Release build passed 83 regression tests and 200 packaged AppImage checks on native KDE Wayland. The tests cover switching languages, saving and discarding preferences, preserving pending edits and keeping translated labels out of exported identifiers. Both x64 archives passed packaging checks. Native Windows playback remains unverified.
+
 ## Available workflows
 
 - Home page with a mod name, description, version and default language form.
@@ -54,14 +62,14 @@ The optional audio host loads the installed x64 FMOD Core 2.02 library in a sepa
 
 ### Verify the preview
 
-Use a local Ogg longer than 21 seconds and an installed Victoria 3 game. The UI test uses temporary preferences, mutes the preview and checks transport controls. On Linux it also uses temporary links to check manual selection and runtime replacement. The following command runs the local Stage 8 package from the repository root.
+Use a local Ogg longer than 21 seconds and an installed Victoria 3 game. The UI test uses temporary preferences, mutes the preview and checks transport controls. On Linux it also uses temporary links to check manual selection and runtime replacement. Run the local 0.3.0 package from the repository root.
 
 ```bash
 export VIC3_UI_TEST_FMOD_AUDIO="$PWD/artifacts/audio-quality/game-test/RadioTapok_High_Quality_Test/music/Blitzkrieg/01_Brestskaya_krepost.ogg"
-env -u DISPLAY artifacts/step8/Vic3ModHelper-0.2.1-linux-x86_64-preview.AppImage --appimage-extract-and-run --smoke-test
+env -u DISPLAY artifacts/0.3.0/Vic3ModHelper-0.3.0-linux-x86_64.AppImage --appimage-extract-and-run --smoke-test
 ```
 
-Set `VIC3_UI_TEST_FMOD_SCREENSHOT` to an output PNG path to capture the dialog. Setting `VIC3_UI_TEST_TUNING_PROJECT` to the RadioTapok 1.6 project JSON enables the optional seven-FLAC editor test. It saves a renamed copy in the temporary project store. Set `VIC3_UI_TEST_TUNING_SCREENSHOT` for the comparison view. The Linux AppImage, Linux archive, Windows ZIP, corresponding FFmpeg source archive and verification logs are under `artifacts/step8/`. The Linux archive runs directly after extraction via `./Vic3ModManager`.
+Set `VIC3_UI_TEST_FMOD_SCREENSHOT` to an output PNG path to capture the dialog. Setting `VIC3_UI_TEST_TUNING_PROJECT` to the RadioTapok 1.6 project JSON enables the optional seven-FLAC editor test. It saves a renamed copy in the temporary project store. Set `VIC3_UI_TEST_TUNING_SCREENSHOT` for the comparison view. The Linux AppImage, Linux archive, Windows ZIP, corresponding FFmpeg source archive and verification logs are under `artifacts/0.3.0/`. The Linux archive runs directly after extraction via `./Vic3ModManager`.
 
 ## Run and build
 
@@ -71,24 +79,22 @@ From the repository root with .NET 10 installed:
 dotnet run --project Vic3ModManager/Vic3ModManager.csproj -c Release
 ```
 
-The current workspace also has a locally provisioned SDK at `artifacts/tooling/dotnet/dotnet`. On Linux from a Wayland session, build the self-contained previews with:
+For the 0.3.0 self-contained packages, first [build the FFmpeg bundles](../packaging/ffmpeg/README.md#build-and-publish) into `artifacts/step7`. With the AppImage tools in `artifacts/tooling`, run the following commands on Linux.
 
 ```bash
-dotnet publish Vic3ModManager/Vic3ModManager.csproj -c Release -r linux-x64 --self-contained true -o artifacts/step3/linux-x64
-dotnet publish Vic3ModManager/Vic3ModManager.csproj -c Release -r win-x64 --self-contained true -o artifacts/step3/win-x64
+out="$PWD/artifacts/0.3.0"
+for rid in linux-x64 win-x64; do
+  dotnet publish Vic3ModManager -c Release -r "$rid" --self-contained true \
+    -p:FfmpegBundleDirectory="$PWD/artifacts/step7/ffmpeg/$rid" -o "$out/$rid"
+  cp LICENSE Vic3ModManager/icon_authors.txt "$out/$rid"
+done
 
-bash packaging/package-appimage.sh \
-  artifacts/step3/linux-x64 \
+bash packaging/package-appimage.sh "$out/linux-x64" \
   artifacts/tooling/appimagetool-x86_64.AppImage \
-  artifacts/tooling/runtime-x86_64 \
-  artifacts/step3/Vic3ModHelper-0.2.1-linux-x86_64-preview.AppImage
+  artifacts/tooling/runtime-x86_64 "$out/Vic3ModHelper-0.3.0-linux-x86_64.AppImage"
 ```
 
-Generated local previews in `artifacts/step3/` are excluded from Git:
-
-- `Vic3ModHelper-0.2.1-linux-x86_64-preview.AppImage`
-- `Vic3ModHelper-0.2.1-linux-x64-preview.tar.gz`
-- `Vic3ModHelper-0.2.1-win-x64-preview.zip`
+Package the complete Linux and Windows publish directories as a tar archive and ZIP respectively. Keep the matching FFmpeg source archive with the packages.
 
 Run the AppImage from KDE or a terminal. In the Windows ZIP, extract the full directory and run `Vic3ModManager.exe`. Each includes the .NET runtime.
 
@@ -98,10 +104,10 @@ The automated UI smoke test uses temporary settings and project paths. It exerci
 
 ```bash
 export VIC3_UI_TEST_MOD_DIRECTORY="$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/workshop/content/529340/3104105914"
-env -u DISPLAY artifacts/step3/Vic3ModHelper-0.2.1-linux-x86_64-preview.AppImage --smoke-test
+env -u DISPLAY artifacts/0.3.0/Vic3ModHelper-0.3.0-linux-x86_64.AppImage --smoke-test
 ```
 
-An optional `VIC3_UI_TEST_SCREENSHOT` path saves a PNG of the Home page during the test.
+An optional `VIC3_UI_TEST_SCREENSHOT` path saves a PNG of the Home page during the test. Set `VIC3_UI_TEST_LANGUAGE_SCREENSHOTS` to an output directory to capture the Russian settings and Finnish album editor. The test switches back to English using temporary preferences.
 
 Results on 2026-12-20:
 

@@ -2,7 +2,9 @@
 
 ## Experimental branch
 
-Vic3ModHelper creates and edits Victoria 3 music mods on Linux and Windows. The experimental desktop app uses Avalonia 12 and .NET 10.
+**Vic3ModHelper 0.3** creates and edits Victoria 3 music mods on Linux and Windows. The experimental desktop app uses Avalonia 12 and .NET 10.
+
+Choose **Settings → Interface language** to switch between **English**, **Русский** and **Suomi**. Changes take effect when the settings are saved. The [interface language](Vic3ModManager/README.md#interface-language) is independent of the mod’s default language and translations.
 
 ## System requirements
 
@@ -72,7 +74,6 @@ Only the original WPF release requires .NET Framework 4.7.2. For MP3 conversion 
 Done! You can find the mod in game launcher and play with it.
 
 ### Short-term plans
-* Multiple language support (Not started yet)
 * FFMPEG-executable auto-download (Not started yet)
 * HOW TO USE Tutorial (Not started yet)
 * Ability to add mod thumbnail

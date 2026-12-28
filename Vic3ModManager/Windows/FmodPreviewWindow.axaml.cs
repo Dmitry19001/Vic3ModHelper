@@ -76,16 +76,16 @@ public partial class FmodPreviewWindow : Window
     private async Task DiscoverAsync(string? remembered = null)
     {
         await ReleaseClientAsync();
-        GameStatus.Text = "Searching Steam libraries…";
+        GameStatus.Text = Tr("SearchingSteam");
         IReadOnlyList<VictoriaGameInstallation> found = await Task.Run(() => VictoriaGameDiscovery.Find(remembered));
         if (closed) return;
         GameSelector.ItemsSource = found;
         GameSelector.SelectedItem = found.Count == 1 ? found[0] : null;
         GameStatus.Text = found.Count switch
         {
-            0 => "Game not found. Browse to the Victoria 3 installation root.",
-            1 => "Game found. Connecting to FMOD…",
-            _ => "Select the Victoria 3 installation to use."
+            0 => Tr("GameNotFound"),
+            1 => Tr("GameFound"),
+            _ => Tr("SelectGame")
         };
         RuntimeSummary.Text = GameStatus.Text;
         if (found.Count == 1) await ConnectAsync(found[0]);
@@ -95,7 +95,7 @@ public partial class FmodPreviewWindow : Window
     private async Task ConnectAsync(VictoriaGameInstallation installation, bool loadSelection = true)
     {
         await ReleaseClientAsync();
-        GameStatus.Text = "Loading the game's FMOD library…";
+        GameStatus.Text = Tr("LoadingFmod");
         try
         {
             client = await FmodPreviewClient.StartAsync(installation.RootDirectory);
@@ -116,7 +116,7 @@ public partial class FmodPreviewWindow : Window
         {
             if (client is null)
             {
-                RuntimeSummary.Text = GameStatus.Text = "FMOD unavailable. Analysis and export are still available.";
+                RuntimeSummary.Text = GameStatus.Text = Tr("FmodUnavailable");
                 ShowGame.IsChecked = true;
             }
             throw;
@@ -136,7 +136,7 @@ public partial class FmodPreviewWindow : Window
         SelectAudioFile(path);
         if (client is null) return;
         status = null;
-        PlaybackStatus.Text = "No audio loaded.";
+        PlaybackStatus.Text = Tr("NoAudio");
         SetTime(0, 0);
         await LoadStreamAsync(path, false);
         if (Loop.IsChecked == true && loopEnd > loopStart)
@@ -157,8 +157,8 @@ public partial class FmodPreviewWindow : Window
         if (client is null) return;
         status = await client.SendAsync(request);
         if (closed) return;
-        PlaybackStatus.Text = status.State == "Empty" ? "Choose an audio file." :
-            $"{status.State}  ·  {(onOutput ? "B   Game output" : current is null ? "Preview" : "A   Source")}";
+        PlaybackStatus.Text = status.State == "Empty" ? Tr("ChooseAudioFile") :
+            $"{Tr(status.State)}  ·  {(onOutput ? Tr("GameOutput") : current is null ? Tr("Preview") : Tr("SourceA"))}";
         if (!scrubbing && pendingSeeks == 0) SetTime(status.PositionMilliseconds, status.LengthMilliseconds);
     }
 
@@ -182,7 +182,7 @@ public partial class FmodPreviewWindow : Window
         FmodPreviewClient? previous = client;
         client = null;
         status = null;
-        PlaybackStatus.Text = "Choose an audio file.";
+        PlaybackStatus.Text = Tr("ChooseAudioFile");
         SetTime(0, 0);
         if (previous is not null) await previous.DisposeAsync();
     }
@@ -196,10 +196,10 @@ public partial class FmodPreviewWindow : Window
 
     private async void BrowseGame_Click(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose Victoria 3 game root" });
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Tr("ChooseGameRoot") });
         if (folders.Count == 0) return;
         using IStorageFolder folder = folders[0];
-        await SelectGameDirectoryAsync(folder.TryGetLocalPath() ?? throw new IOException("Select a local game folder."));
+        await SelectGameDirectoryAsync(folder.TryGetLocalPath() ?? throw new IOException(Tr("LocalGameFolder")));
     });
 
     internal async Task SelectGameDirectoryAsync(string path)
@@ -219,12 +219,12 @@ public partial class FmodPreviewWindow : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Choose audio to preview", FileTypeFilter = [new FilePickerFileType("Audio files") { Patterns = ["*.ogg", "*.flac", "*.mp3", "*.wav", "*.OGG", "*.FLAC", "*.MP3", "*.WAV"] }, FilePickerFileTypes.All]
+            Title = Tr("ChoosePreview"), FileTypeFilter = [new FilePickerFileType(Tr("AudioFiles")) { Patterns = ["*.ogg", "*.flac", "*.mp3", "*.wav", "*.OGG", "*.FLAC", "*.MP3", "*.WAV"] }, FilePickerFileTypes.All]
         });
         if (files.Count == 0) return;
         using IStorageFile file = files[0];
         ClearPcm();
-        await OpenAudioAsync(file.TryGetLocalPath() ?? throw new IOException("Select a local audio file."));
+        await OpenAudioAsync(file.TryGetLocalPath() ?? throw new IOException(Tr("LocalAudio")));
     });
 
     private async void Play_Click(object? sender, RoutedEventArgs e) => await RunAsync(async () =>

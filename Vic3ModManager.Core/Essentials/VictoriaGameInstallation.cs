@@ -58,13 +58,13 @@ public static class VictoriaGameDiscovery
         string binaries = Path.Combine(root, "binaries");
         string executable = Path.Combine(binaries, OperatingSystem.IsWindows() ? "victoria3.exe" : "victoria3");
         if (!File.Exists(executable) || !Directory.Exists(Path.Combine(root, "game")))
-            throw new InvalidDataException("Select the Victoria 3 installation root containing its binaries and game directories.");
+            throw new InvalidDataException(Tr("InvalidGameRoot"));
         string library = Path.Combine(binaries, OperatingSystem.IsWindows() ? "fmod.dll" : "libfmod.so");
         if (!File.Exists(library) && OperatingSystem.IsLinux())
             library = Directory.EnumerateFiles(binaries, "libfmod.so.*").OrderByDescending(path => path, StringComparer.Ordinal).FirstOrDefault() ?? library;
-        if (!File.Exists(library)) throw new FileNotFoundException("The installation does not contain a native FMOD Core library.", library);
+        if (!File.Exists(library)) throw new FileNotFoundException(Tr("MissingFmod"), library);
         if (RuntimeInformation.ProcessArchitecture != Architecture.X64 || !IsNativeX64(library))
-            throw new InvalidDataException("The FMOD library must match the application's native x64 operating system and architecture.");
+            throw new InvalidDataException(Tr("IncompatibleFmod"));
         return new VictoriaGameInstallation(root, library);
     }
 
@@ -152,7 +152,7 @@ public static class VictoriaGameDiscovery
         {
             string key = tokens[index++];
             if (key == "}") break;
-            if (key == "{" || index == tokens.Length || tokens[index] == "}") throw new InvalidDataException("Malformed Steam KeyValues file.");
+            if (key == "{" || index == tokens.Length || tokens[index] == "}") throw new InvalidDataException(Tr("InvalidSteamFile"));
             string value = tokens[index++];
             values[Unquote(key)] = value == "{" ? ReadBlock(tokens, ref index) : Unquote(value);
         }

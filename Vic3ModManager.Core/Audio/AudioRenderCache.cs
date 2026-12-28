@@ -68,7 +68,7 @@ public sealed class AudioRenderCache(FfmpegInstallation tools, string? cacheDire
 
         await AudioConverter.ConvertToVorbisAsync(tools, source, destination, plan.Quality, plan.GainDb, token).ConfigureAwait(false);
         if (key != await KeyAsync(source, plan, token).ConfigureAwait(false))
-            throw new IOException("The source or encoder changed during export. Export again.");
+            throw new IOException(Tr("ExportChanged"));
 
         string part = Path.Combine(DirectoryPath, $"{Guid.NewGuid():N}.part");
         try
@@ -90,7 +90,7 @@ public sealed class AudioRenderCache(FfmpegInstallation tools, string? cacheDire
     public async Task<string> RenderAsync(string source, AudioPlan plan, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (!File.Exists(source)) throw new FileNotFoundException("The selected source file is missing.", source);
+        if (!File.Exists(source)) throw new FileNotFoundException(Tr("SelectedSourceMissing"), source);
         if (!plan.Convert) return source;
         Directory.CreateDirectory(DirectoryPath);
         string key = await KeyAsync(source, plan, token).ConfigureAwait(false);
@@ -101,7 +101,7 @@ public sealed class AudioRenderCache(FfmpegInstallation tools, string? cacheDire
         {
             await AudioConverter.ConvertToVorbisAsync(tools, source, temporary, plan.Quality, plan.GainDb, token).ConfigureAwait(false);
             if (key != await KeyAsync(source, plan, token).ConfigureAwait(false))
-                throw new IOException("The source or encoder changed during rendering. Render again.");
+                throw new IOException(Tr("RenderingChanged"));
             string digest = await HashAsync(temporary, token).ConfigureAwait(false);
             string output = Path.Combine(DirectoryPath, $"{key}.{digest}.ogg");
             token.ThrowIfCancellationRequested();

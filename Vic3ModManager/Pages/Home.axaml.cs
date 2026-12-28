@@ -81,6 +81,21 @@ public partial class Home : UserControl
         DefaultLanguageSelector.ItemsSource = languages;
     }
 
+    internal void RefreshLanguage()
+    {
+        var selected = ReadDraft().DefaultLanguage;
+        refreshing = true;
+        SetLanguageOptions(IsCreating ? null : ModManager.CurrentMod);
+        DefaultLanguageSelector.SelectedItem = languages.First(item => item.Value == selected);
+        refreshing = false;
+        UpdateFormMode();
+        RefreshSummary();
+        RefreshProjectThumbnail();
+        RefreshInstalledThumbnail();
+        UpdateModPlaceholder();
+        OnFormChanged();
+    }
+
     internal void SyncLocalizationDefault(Mod mod)
     {
         if (IsCreating) return;
@@ -98,7 +113,7 @@ public partial class Home : UserControl
 
     private void UpdateFormMode()
     {
-        FormTitle.Text = IsCreating ? "New mod" : "Mod metadata";
+        FormTitle.Text = IsCreating ? Tr("NewMod") : Tr("ModMetadata");
         CreateModButton.IsVisible = IsCreating;
         UpdateModButton.IsVisible = !IsCreating;
         CancelNewButton.IsVisible = IsCreating && ModManager.CurrentMod is not null;
@@ -135,12 +150,15 @@ public partial class Home : UserControl
         LoadProjectButton.IsEnabled = PreviousModsList.SelectedItem is string;
     }
 
+    private void UpdateModPlaceholder() =>
+        InstalledModsList.PlaceholderText = InstalledMods.Count == 0 ? Tr("NoInstalledMod") : Tr("ChooseInstalledMod");
+
     internal void RefreshInstalledMods()
     {
         string? selected = (InstalledModsList.SelectedItem as InstalledMusicMod)?.DirectoryPath;
         InstalledMods = InstalledModDiscovery.Find(ApplicationPaths.GetInstalledModSearchDirectories());
         InstalledModsList.ItemsSource = InstalledMods;
-        InstalledModsList.PlaceholderText = InstalledMods.Count == 0 ? "No installed music mod found" : "Select installed music mod";
+        UpdateModPlaceholder();
         if (selected is not null)
         {
             InstalledModsList.SelectedItem = InstalledMods.FirstOrDefault(mod => mod.DirectoryPath == selected);
@@ -157,11 +175,11 @@ public partial class Home : UserControl
 
         int tracks = mod.MusicAlbums.Sum(album => album.Songs.Count);
         int languagesCount = knownLanguages ?? LocalizationEditor.GetLanguages(mod).Count;
-        SummaryCounts.Text = $"{mod.MusicAlbums.Count} album(s) · {tracks} track(s) · {languagesCount} language(s)";
-        SummaryAlbums.Text = mod.MusicAlbums.Count == 0 ? "No albums yet" : string.Join("  ·  ", mod.MusicAlbums.Select(album =>
+        SummaryCounts.Text = Tr("ProjectCounts", mod.MusicAlbums.Count, tracks, languagesCount);
+        SummaryAlbums.Text = mod.MusicAlbums.Count == 0 ? Tr("NoAlbumsYet") : string.Join("  ·  ", mod.MusicAlbums.Select(album =>
             $"{album.Title.ToStringByLanguage(GameLanguages.GetProjectDefaultName(mod))} ({album.Songs.Count})"));
         SummarySource.IsVisible = !string.IsNullOrWhiteSpace(mod.SourceModDirectory);
-        SummarySource.Text = mod.SourceModDirectory is null ? string.Empty : $"Imported from {mod.SourceModDirectory}";
+        SummarySource.Text = mod.SourceModDirectory is null ? string.Empty : Tr("ImportedFrom", mod.SourceModDirectory);
         ToolTip.SetTip(SummarySource, mod.SourceModDirectory);
     }
 
@@ -197,7 +215,7 @@ public partial class Home : UserControl
         ToolTip.SetTip(control, null);
         if (path is null)
         {
-            status = "No preview image";
+            status = Tr("NoPreviewImage");
             return false;
         }
         try
@@ -211,7 +229,7 @@ public partial class Home : UserControl
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or
             ArgumentException or NotSupportedException or InvalidOperationException)
         {
-            status = "Preview image unavailable";
+            status = Tr("ImageUnavailable");
             ToolTip.SetTip(control, exception.Message);
             return false;
         }
@@ -234,7 +252,7 @@ public partial class Home : UserControl
     {
         if (refreshing) return;
         DraftStatus.IsVisible = HasPendingChanges;
-        DraftStatus.Text = IsCreating ? "New project draft" : "Unsaved metadata changes";
+        DraftStatus.Text = IsCreating ? Tr("Draft") : Tr("UnsavedMetadata");
         UpdateModButton.IsEnabled = !IsCreating && HasPendingChanges;
         NewProjectButton.IsEnabled = !IsCreating || HasPendingChanges;
         owner.UpdateSaveButton();
@@ -274,7 +292,7 @@ public partial class Home : UserControl
             RefreshSavedProjects();
             RefreshInstalledMods();
             RefreshProjectThumbnail();
-            owner.Report("Project list refreshed.");
+            owner.Report(Tr("ProjectsRefreshed"));
             return Task.CompletedTask;
         });
     }

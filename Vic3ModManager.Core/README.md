@@ -6,6 +6,7 @@ Milestone 2 of the [cross-platform migration plan](../CROSS_PLATFORM_PLAN.md) in
 
 | Component | Responsibility |
 | --- | --- |
+| `UiText` | Loads [English, Russian and Finnish messages](Interface.json) from the assembly. Each message uses the same numbered format fields in every language. The desktop app and FMOD helper share the selected interface language. |
 | `AudioTuning` | Resolves per-field quality and gain inheritance, synchronizes shared game paths, and estimates output sizes. Optional `Mod.AudioDefaults` and `Song.Tuning` preserve compatibility with iteration-5 projects. |
 | `AudioRenderCache` | Identifies full Vorbis renders by source contents, encoder binary, stream and effective settings. Verifies the rendered file digest before reuse. Prunes cached renders to 512 MiB after export or when the player closes. |
 | `AudioAnalysis` | Streams floating-point PCM into 50 ms waveform windows, measures true peak and LUFS via FFmpeg, requests offline game decoder measurements, and suggests fixed gain. |
@@ -102,7 +103,7 @@ The retained test export contains the three original albums and 33 tracks plus t
 
 The optional `LocalizationLanguages` and `CustomDefaultLanguage` JSON properties retain the existing iteration-5 project format. When the current default language is renamed, the default follows the renamed language. Deleting the default selects the first remaining language if one exists. Sparse translations remain editable with a key fallback, while explicit empty strings remain valid translated values. Conflicting translations of a shared key appear in the editor and can be resolved by editing the cell.
 
-The exporter writes a single UTF-8 BOM localization YAML file per canonical language ID, including game-specific IDs such as `l_braz_por` and `l_simp_chinese`. Missing translations use the key, quoted strings and backslashes are escaped, and Unicode, tabs and line breaks survive re-import. Invalid or conflicting localization data produces a diagnostic before export creates the destination. The source mod files are read-only during the test workflow.
+The Finnish preset maps to the custom game identifier `l_finnish`. Russian maps to `l_russian`. The interface language never determines these IDs. The exporter writes a single UTF-8 BOM localization YAML file per canonical language ID, including game-specific IDs such as `l_braz_por` and `l_simp_chinese`. Missing translations use the key, quoted strings and backslashes are escaped, and Unicode, tabs and line breaks survive re-import. Invalid or conflicting localization data produces a diagnostic before export creates the destination. The source mod files are read-only during the test workflow.
 
 The Linux regression suite passed all 43 tests, including the actual RadioTapok test with 36 unique localization keys and the original 33 tracks. It added a language, renamed it, edited its translation, removed another language, saved/reloaded the project and exported/re-imported the mod. Windows x64 publishing succeeded. The Windows runtime still needs native testing.
 

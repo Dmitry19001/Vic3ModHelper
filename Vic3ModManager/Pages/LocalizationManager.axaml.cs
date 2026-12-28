@@ -14,7 +14,7 @@ public partial class LocalizationManager : UserControl
     private readonly Dictionary<int, List<Control>> visibleRows = [];
     private LocalizationIndex? index;
     private const double KeyWidth = 250;
-    private const double LanguageWidth = 245;
+    private const double LanguageWidth = 310;
     private static readonly IBrush HeaderBackground = new SolidColorBrush(Color.Parse("#292B2D"));
     private static readonly IBrush CellBorder = new SolidColorBrush(Color.Parse("#4C4E50"));
     private static readonly IBrush ConflictBorder = new SolidColorBrush(Color.Parse("#DEA25D"));
@@ -53,24 +53,24 @@ public partial class LocalizationManager : UserControl
         Languages = index?.Languages ?? [];
         VisibleKeyCount = index?.Keys.Count ?? 0;
         TranslationGrid.Height = RowHeight * VisibleKeyCount;
-        ProjectName.Text = project?.Name ?? "No project open";
-        LocalizationCounts.Text = $"{VisibleKeyCount} key(s) · {Languages.Count} language(s)";
-        LocalizationFileName.Text = project is null ? "Music localization" : $"{StringHelpers.FormatString(project.Name)}_Music";
-        DefaultLanguageLabel.Text = $"Default language: {GameLanguages.GetProjectDefaultName(project)}";
+        ProjectName.Text = project?.Name ?? Tr("NoProject");
+        LocalizationCounts.Text = Tr("TranslationCounts", VisibleKeyCount, Languages.Count);
+        LocalizationFileName.Text = project is null ? Tr("MusicLocalization") : $"{StringHelpers.FormatString(project.Name)}_Music";
+        DefaultLanguageLabel.Text = Tr("DefaultLanguageLabel", GameLanguageOption.DisplayName(GameLanguages.GetProjectDefaultName(project)));
         AddLanguageButton.IsEnabled = project is not null;
         EmptyTable.IsVisible = VisibleKeyCount == 0 || Languages.Count == 0;
-        EmptyTable.Text = Languages.Count == 0 ? "Add a language to begin editing localization." : "Create albums or tracks in Music Manager to add localization keys.";
+        EmptyTable.Text = Languages.Count == 0 ? Tr("AddLanguageHint") : Tr("AddTranslationKeysHint");
 
         // Shared column widths keep headers aligned while the rows scroll vertically.
         ColumnHeaders.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(KeyWidth)));
         TranslationGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(KeyWidth)));
-        AddHeader("Localization key", 0, null);
+        AddHeader(Tr("TranslationKey"), 0, null);
         for (int column = 0; column < Languages.Count; column++)
         {
             ColumnHeaders.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(LanguageWidth)));
             TranslationGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(LanguageWidth)));
             string language = Languages[column];
-            AddHeader(string.IsNullOrEmpty(language) ? "Unnamed language" : language, column + 1, language);
+            AddHeader(string.IsNullOrEmpty(language) ? Tr("UnnamedLanguage") : GameLanguageOption.DisplayName(language), column + 1, language);
         }
 
         UpdateColumnWidths();
@@ -135,11 +135,11 @@ public partial class LocalizationManager : UserControl
         content.Children.Add(label);
         if (language is not null)
         {
-            var rename = new Button { Content = "Rename", Tag = language, Padding = new Thickness(6, 4), FontSize = 12 };
+            var rename = new Button { Content = Tr("Rename"), Tag = language, Padding = new Thickness(6, 4), FontSize = 12 };
             rename.Click += async (_, _) => await RenameLanguageAsync(language);
             Grid.SetColumn(rename, 1);
             content.Children.Add(rename);
-            var delete = new Button { Content = "Delete", Tag = language, Padding = new Thickness(6, 4), FontSize = 12 };
+            var delete = new Button { Content = Tr("Delete"), Tag = language, Padding = new Thickness(6, 4), FontSize = 12 };
             delete.Click += async (_, _) => await DeleteLanguageAsync(language);
             Grid.SetColumn(delete, 2);
             content.Children.Add(delete);
@@ -157,7 +157,7 @@ public partial class LocalizationManager : UserControl
         var input = new TextBox
         {
             Text = values.Length == 1 ? values[0] : string.Empty,
-            PlaceholderText = conflict ? "Conflicting translations" : values.Length == 0 ? row.Key : "Empty translation",
+            PlaceholderText = conflict ? Tr("ConflictingTranslations") : values.Length == 0 ? row.Key : Tr("EmptyTranslation"),
             Tag = (row.Key, language), AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
             FontSize = 13, Height = 37, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(2, rowIndex * RowHeight + 2, 2, 2), Padding = new Thickness(7, 5)
@@ -165,9 +165,9 @@ public partial class LocalizationManager : UserControl
         if (conflict)
         {
             input.BorderBrush = ConflictBorder;
-            ToolTip.SetTip(input, "Conflicting values. Enter the translation to use for all references.\n" + string.Join("\n", values));
+            ToolTip.SetTip(input, Tr("TranslationConflictHint") + string.Join("\n", values));
         }
-        else ToolTip.SetTip(input, values.Length == 0 ? $"Missing translation. Export uses '{row.Key}'." : values[0]);
+        else ToolTip.SetTip(input, values.Length == 0 ? Tr("MissingTranslation", row.Key) : values[0]);
 
         var displayed = index!;
         string previousInput = input.Text ?? string.Empty;
@@ -181,9 +181,9 @@ public partial class LocalizationManager : UserControl
                 if (displayed.SetTranslation(row.Key, language, text))
                 {
                     input.ClearValue(BorderBrushProperty);
-                    input.PlaceholderText = "Empty translation";
-                    ToolTip.SetTip(input, string.IsNullOrEmpty(text) ? "Empty translation" : text);
-                    owner.MarkLocalizationChanged($"Updated {language} translation for {row.Key}.");
+                    input.PlaceholderText = Tr("EmptyTranslation");
+                    ToolTip.SetTip(input, string.IsNullOrEmpty(text) ? Tr("EmptyTranslation") : text);
+                    owner.MarkLocalizationChanged(Tr("TranslationUpdated", GameLanguageOption.DisplayName(language), row.Key));
                 }
                 previousInput = text;
             }
@@ -207,7 +207,7 @@ public partial class LocalizationManager : UserControl
             if (name is null) return;
             string language = LocalizationEditor.AddLanguage(current, name);
             RefreshTable();
-            owner.MarkLocalizationChanged($"Added {language} localization.", languageStructureChanged: true);
+            owner.MarkLocalizationChanged(Tr("LanguageAdded", GameLanguageOption.DisplayName(language)), languageStructureChanged: true);
         });
     }
 
@@ -221,7 +221,7 @@ public partial class LocalizationManager : UserControl
             string renamed = LocalizationEditor.RenameLanguage(current, language, name);
             if (renamed == language) return;
             RefreshTable();
-            owner.MarkLocalizationChanged($"Renamed {language} to {renamed}.", languageStructureChanged: true);
+            owner.MarkLocalizationChanged(Tr("LanguageRenamed", GameLanguageOption.DisplayName(language), GameLanguageOption.DisplayName(renamed)), languageStructureChanged: true);
         });
     }
 
@@ -230,13 +230,13 @@ public partial class LocalizationManager : UserControl
         if (project is not { } current) return;
         await owner.RunOperationAsync(async () =>
         {
-            DialogChoice choice = await CustomMessageBox.ShowAsync(owner, "Delete language?",
-                $"Remove all {language} translations from this project?",
-                new DialogOption("Delete language", DialogChoice.Confirm), new DialogOption("Cancel", DialogChoice.Cancel, true));
+            DialogChoice choice = await CustomMessageBox.ShowAsync(owner, Tr("DeleteLanguageQuestion"),
+                Tr("DeleteTranslations", GameLanguageOption.DisplayName(language)),
+                new DialogOption(Tr("DeleteLanguage"), DialogChoice.Confirm), new DialogOption(Tr("Cancel"), DialogChoice.Cancel, true));
             if (choice != DialogChoice.Confirm) return;
             LocalizationEditor.DeleteLanguage(current, language);
             RefreshTable();
-            owner.MarkLocalizationChanged($"Deleted {language} localization.", languageStructureChanged: true);
+            owner.MarkLocalizationChanged(Tr("LanguageDeleted", GameLanguageOption.DisplayName(language)), languageStructureChanged: true);
         });
     }
 }

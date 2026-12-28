@@ -10,20 +10,20 @@ internal sealed record ImagePreview(string Path, Bitmap Image, PixelSize Origina
 {
     public static ImagePreview Load(FileInfo file)
     {
-        if (!file.Exists) throw new FileNotFoundException("The image no longer exists.", file.FullName);
+        if (!file.Exists) throw new FileNotFoundException(Tr("MissingImage"), file.FullName);
         string extension = file.Extension.ToLowerInvariant();
         if (extension is ".png" or ".jpg" or ".jpeg")
         {
-            using var codec = SkiaSharp.SKCodec.Create(file.FullName) ?? throw new InvalidDataException("Invalid cover image.");
+            using var codec = SkiaSharp.SKCodec.Create(file.FullName) ?? throw new InvalidDataException(Tr("InvalidCover"));
             var size = new PixelSize(codec.Info.Width, codec.Info.Height);
             if (size.Width <= 0 || size.Height <= 0 || (long)size.Width * size.Height > 64L * 1024 * 1024)
-                throw new InvalidDataException("Image exceeds the preview limit of 64 megapixels.");
+                throw new InvalidDataException(Tr("ImageLimit"));
             using var stream = file.OpenRead();
             Bitmap decoded = Math.Max(size.Width, size.Height) <= 480 ? new Bitmap(stream) :
                 size.Width >= size.Height ? Bitmap.DecodeToWidth(stream, 480) : Bitmap.DecodeToHeight(stream, 480);
             return new(file.FullName, decoded, size, file.LastWriteTimeUtc, file.Length);
         }
-        if (extension != ".dds") throw new NotSupportedException("Select a PNG, JPEG or DDS image.");
+        if (extension != ".dds") throw new NotSupportedException(Tr("ChooseImage"));
         using var source = ReadDds(file.FullName);
         PixelSize original = source.PixelSize;
         double scale = Math.Min(1, 480.0 / Math.Max(original.Width, original.Height));

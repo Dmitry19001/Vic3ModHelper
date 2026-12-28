@@ -20,11 +20,11 @@ internal static class AudioConverter
             arguments.AddRange(["-af", $"volume={gainDb.ToString(CultureInfo.InvariantCulture)}dB"]);
         arguments.AddRange(["-c:a", "libvorbis", "-q:a", quality.ToString(CultureInfo.InvariantCulture), "-f", "ogg", "-n", destination]);
         await FfmpegTools.RunAsync(installation.FfmpegPath, arguments,
-            $"Converting '{Path.GetFileName(source)}' to Vorbis", cancellationToken).ConfigureAwait(false);
+            Tr("ConvertingToVorbis", Path.GetFileName(source)), cancellationToken).ConfigureAwait(false);
 
         cancellationToken.ThrowIfCancellationRequested();
         // A successful exit must produce an actual Vorbis stream, not just an Ogg container.
         using var vorbis = new NVorbis.VorbisReader(destination);
-        if (vorbis.TotalTime <= TimeSpan.Zero) throw new InvalidDataException("FFmpeg produced an empty Vorbis stream.");
+        if (vorbis.TotalTime <= TimeSpan.Zero) throw new InvalidDataException(Tr("EmptyOutput"));
     }
 }

@@ -14,7 +14,7 @@ public sealed class FmodPreviewClient : IAsyncDisposable
     private readonly byte[] libraryHash;
     public string LibraryHash => Convert.ToHexString(libraryHash);
     private readonly SemaphoreSlim commands = new(1, 1);
-    public FmodReply InitialStatus { get; private set; } = new(false, "Audio host not connected.");
+    public FmodReply InitialStatus { get; private set; } = new(false, Tr("HostDisconnected"));
 
     private FmodPreviewClient(Process process, VictoriaGameInstallation installation, byte[] libraryHash)
     {
@@ -29,7 +29,7 @@ public sealed class FmodPreviewClient : IAsyncDisposable
     {
         VictoriaGameInstallation installation = VictoriaGameDiscovery.Validate(gameRoot);
         byte[] libraryHash = GetLibraryHash(installation.FmodLibrary);
-        string executable = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate the application executable.");
+        string executable = Environment.ProcessPath ?? throw new InvalidOperationException(Tr("ExecutableNotFound"));
         var start = new ProcessStartInfo(executable)
         {
             UseShellExecute = false, CreateNoWindow = true,
@@ -39,7 +39,8 @@ public sealed class FmodPreviewClient : IAsyncDisposable
             start.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
         start.ArgumentList.Add("--fmod-host");
         start.ArgumentList.Add(installation.RootDirectory);
-        var client = new FmodPreviewClient(Process.Start(start) ?? throw new IOException("Could not start FMOD preview host."), installation, libraryHash);
+        start.ArgumentList.Add(UiText.Language);
+        var client = new FmodPreviewClient(Process.Start(start) ?? throw new IOException(Tr("HostStartError")), installation, libraryHash);
         try
         {
             client.InitialStatus = await client.ReadReplyAsync().ConfigureAwait(false);
@@ -88,15 +89,15 @@ public sealed class FmodPreviewClient : IAsyncDisposable
         {
             // A late reply cannot safely be associated with the next request.
             if (!process.HasExited) process.Kill(entireProcessTree: true);
-            throw new IOException("The FMOD preview host timed out. Use Connect FMOD to retry.");
+            throw new IOException(Tr("HostTimeout"));
         }
         if (line is null)
         {
             string diagnostic = await errors.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
-            throw new IOException($"The FMOD preview host closed. {diagnostic}");
+            throw new IOException(Tr("HostClosed", diagnostic));
         }
-        FmodReply reply = JsonSerializer.Deserialize<FmodReply>(line) ?? throw new IOException("Invalid response from FMOD preview host.");
-        if (!reply.Success) throw new IOException(reply.Message ?? "FMOD preview failed.");
+        FmodReply reply = JsonSerializer.Deserialize<FmodReply>(line) ?? throw new IOException(Tr("HostReplyError"));
+        if (!reply.Success) throw new IOException(reply.Message ?? Tr("FmodFailed"));
         return reply;
     }
 

@@ -15,7 +15,7 @@
     <Grid RowDefinitions="Auto,*" Margin="24,21" RowSpacing="16">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Spacing="4">
-                <TextBlock Classes="heading" Text="Music Manager" />
+                <TextBlock Classes="heading" Text="{DynamicResource Ui.MusicManager}" />
                 <TextBlock x:Name="ProjectName" Classes="muted" />
             </StackPanel>
             <TextBlock x:Name="ProjectCounts" Grid.Column="1" Classes="muted" VerticalAlignment="Center" />
@@ -24,9 +24,9 @@
         <Grid Grid.Row="1" ColumnDefinitions="240,*" ColumnSpacing="15">
             <Border Classes="panel" Padding="14">
                 <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="9">
-                    <TextBlock Classes="section" Text="Albums" />
-                    <TextBox Grid.Row="1" x:Name="NewAlbumTitle" PlaceholderText="New album title" TextChanged="NewAlbumTitle_Changed" KeyDown="NewAlbumTitle_KeyDown" />
-                    <Button Grid.Row="2" x:Name="CreateAlbumButton" Content="Create album" Classes="primary" HorizontalAlignment="Stretch"
+                    <TextBlock Classes="section" Text="{DynamicResource Ui.Albums}" />
+                    <TextBox Grid.Row="1" x:Name="NewAlbumTitle" PlaceholderText="{DynamicResource Ui.NewAlbumTitle}" TextChanged="NewAlbumTitle_Changed" KeyDown="NewAlbumTitle_KeyDown" />
+                    <Button Grid.Row="2" x:Name="CreateAlbumButton" Content="{DynamicResource Ui.CreateAlbum}" Classes="primary" HorizontalAlignment="Stretch"
                             IsEnabled="False" Click="CreateAlbum_Click" />
                     <Grid Grid.Row="3">
                         <ListBox x:Name="AlbumsList" SelectionChanged="AlbumSelectionChanged" Background="Transparent">
@@ -47,32 +47,32 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock x:Name="NoAlbums" Classes="muted" Text="No albums" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <TextBlock x:Name="NoAlbums" Classes="muted" Text="{DynamicResource Ui.NoAlbums}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
                     </Grid>
                 </Grid>
             </Border>
 
             <Border Grid.Column="1" Classes="panel" Padding="19">
                 <Grid>
-                    <TextBlock x:Name="NoSelectedAlbum" Classes="muted" Text="Create or select an album to begin." HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="NoSelectedAlbum" Classes="muted" Text="{DynamicResource Ui.ChooseAlbumHint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Grid x:Name="AlbumEditor" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="9" IsVisible="False">
                         <StackPanel Spacing="7">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                <TextBlock Classes="section" Text="Album details" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" x:Name="DeleteAlbumButton" Content="Delete album" Click="DeleteAlbum_Click" />
+                                <TextBlock Classes="section" Text="{DynamicResource Ui.AlbumDetails}" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" x:Name="DeleteAlbumButton" Content="{DynamicResource Ui.DeleteAlbum}" Click="DeleteAlbum_Click" />
                             </Grid>
-                            <Grid ColumnDefinitions="*,190" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,210" ColumnSpacing="12">
                                 <StackPanel Spacing="5">
-                                    <TextBlock x:Name="AlbumTitleLabel" Classes="label" Text="Album title" />
+                                    <TextBlock x:Name="AlbumTitleLabel" Classes="label" Text="{DynamicResource Ui.AlbumTitle}" />
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <TextBox x:Name="AlbumTitleInput" TextChanged="AlbumTitle_Changed" KeyDown="AlbumTitle_KeyDown" />
-                                        <Button Grid.Column="1" x:Name="RenameAlbumButton" Content="Rename" Click="RenameAlbum_Click" IsEnabled="False" />
+                                        <Button Grid.Column="1" x:Name="RenameAlbumButton" Content="{DynamicResource Ui.Rename}" Click="RenameAlbum_Click" IsEnabled="False" />
                                     </Grid>
                                     <TextBlock x:Name="TitleEditStatus" Classes="muted" FontSize="12" IsVisible="False" />
                                     <TextBlock x:Name="AlbumIdentifier" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Classes="label" Text="Album cover" />
+                                    <TextBlock Classes="label" Text="{DynamicResource Ui.Cover}" />
                                     <Grid ColumnDefinitions="108,*" ColumnSpacing="6">
                                         <Border Background="#242628" CornerRadius="4" Width="108" Height="61" ClipToBounds="True">
                                             <Grid>
@@ -81,8 +81,8 @@
                                             </Grid>
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                                            <Button x:Name="ChooseCoverButton" Content="Choose…" Padding="6,4" HorizontalAlignment="Stretch" Click="ChooseCover_Click" />
-                                            <Button x:Name="RemoveCoverButton" Content="Remove" Padding="6,4" HorizontalAlignment="Stretch" Click="RemoveCover_Click" IsEnabled="False" />
+                                            <Button x:Name="ChooseCoverButton" Content="{DynamicResource Ui.Choose}" Padding="6,4" HorizontalAlignment="Stretch" Click="ChooseCover_Click" />
+                                            <Button x:Name="RemoveCoverButton" Content="{DynamicResource Ui.Remove}" Padding="6,4" HorizontalAlignment="Stretch" Click="RemoveCover_Click" IsEnabled="False" />
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock x:Name="CoverName" Foreground="#B9BBBB" FontSize="12" TextTrimming="CharacterEllipsis" />
@@ -94,17 +94,17 @@
                         <Grid Grid.Row="1" RowDefinitions="Auto,Auto" RowSpacing="9">
                             <Border Height="1" Background="#545658" VerticalAlignment="Top" />
                             <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-                                <TextBlock Classes="section" Text="Tracks" />
+                                <TextBlock Classes="section" Text="{DynamicResource Ui.Tracks}" />
                                 <TextBlock Grid.Column="1" x:Name="TrackCountLabel" Classes="muted" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" x:Name="AddTracksButton" Content="Add tracks…" Classes="primary" Click="AddTracks_Click" />
+                                <Button Grid.Column="2" x:Name="AddTracksButton" Content="{DynamicResource Ui.AddTracks}" Classes="primary" Click="AddTracks_Click" />
                             </Grid>
                         </Grid>
 
                         <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="5">
                             <Grid ColumnDefinitions="*,84,72" ColumnSpacing="10" Margin="9,0">
-                                <TextBlock Classes="label" Text="Title" />
-                                <TextBlock Grid.Column="1" Classes="label" Text="Duration" />
-                                <TextBlock Grid.Column="2" Classes="label" Text="Format" />
+                                <TextBlock Classes="label" Text="{DynamicResource Ui.Title}" />
+                                <TextBlock Grid.Column="1" Classes="label" Text="{DynamicResource Ui.Duration}" />
+                                <TextBlock Grid.Column="2" Classes="label" Text="{DynamicResource Ui.Format}" />
                             </Grid>
                             <Grid Grid.Row="1">
                                 <ListBox x:Name="TracksList" Background="#292B2D" SelectionChanged="TrackSelectionChanged">
@@ -118,21 +118,21 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <TextBlock x:Name="NoTracks" Classes="muted" Text="No tracks in this album" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                <TextBlock x:Name="NoTracks" Classes="muted" Text="{DynamicResource Ui.EmptyAlbum}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
                             </Grid>
                         </Grid>
                         <StackPanel Grid.Row="3" x:Name="TrackEditor" Spacing="6" IsVisible="False">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                <TextBlock x:Name="TrackTitleLabel" Classes="label" VerticalAlignment="Center" Text="Track title" />
-                                <TextBox Grid.Column="1" x:Name="TrackTitleInput" TextChanged="TrackTitle_Changed" KeyDown="TrackTitle_KeyDown" />
-                                <Button Grid.Column="2" x:Name="RenameTrackButton" Content="Rename" Click="RenameTrack_Click" IsEnabled="False" />
+                                <TextBlock x:Name="TrackTitleLabel" Classes="label" VerticalAlignment="Center" Text="{DynamicResource Ui.TrackTitle}" />
+                                <TextBox Grid.Column="1" x:Name="TrackTitleInput" PlaceholderText="{DynamicResource Ui.UntitledTrack}" TextChanged="TrackTitle_Changed" KeyDown="TrackTitle_KeyDown" />
+                                <Button Grid.Column="2" x:Name="RenameTrackButton" Content="{DynamicResource Ui.Rename}" Click="RenameTrack_Click" IsEnabled="False" />
                             </Grid>
                             <TextBlock x:Name="TrackEditStatus" Classes="muted" FontSize="12" IsVisible="False" />
                             <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                                 <TextBlock x:Name="TrackSourceLabel" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" x:Name="TuneButton" Content="Audio tuning…" Padding="10,7" Click="PreviewTrack_Click" />
-                                <Button Grid.Column="2" x:Name="RelinkTrackButton" Content="Relink audio…" Padding="10,7" Click="RelinkTrack_Click" />
-                                <Button Grid.Column="3" x:Name="RemoveTrackButton" Content="Remove track" Padding="10,7" Click="RemoveTrack_Click" />
+                                <Button Grid.Column="1" x:Name="TuneButton" Content="{DynamicResource Ui.Tune}" Padding="10,7" Click="PreviewTrack_Click" />
+                                <Button Grid.Column="2" x:Name="RelinkTrackButton" Content="{DynamicResource Ui.Relink}" Padding="10,7" Click="RelinkTrack_Click" />
+                                <Button Grid.Column="3" x:Name="RemoveTrackButton" Content="{DynamicResource Ui.RemoveTrack}" Padding="10,7" Click="RemoveTrack_Click" />
                             </Grid>
                         </StackPanel>
                     </Grid>

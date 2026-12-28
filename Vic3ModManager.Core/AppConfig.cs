@@ -6,13 +6,14 @@ namespace Vic3ModManager;
 
 public sealed class AppConfig
 {
-    private const string AppConfigVersion = "0.2";
+    private const string AppConfigVersion = "0.3";
     private static readonly Lazy<AppConfig> Default = new(() => Load(ApplicationPaths.ForCurrentUser().ConfigurationFile,
         Path.Combine(Environment.CurrentDirectory, "config.json")));
 
     private string configPath = ApplicationPaths.ForCurrentUser().ConfigurationFile;
 
     public string ConfigVersion { get; set; } = AppConfigVersion;
+    public string InterfaceLanguage { get; set; } = UiText.ResolveLanguage(System.Globalization.CultureInfo.CurrentUICulture.Name);
     public bool AskForConversionConfirm { get; set; } = true;
     public bool ParallelAudio { get; set; } = true;
     [JsonIgnore] public int AudioWorkers => ParallelAudio ? 2 : 1;
@@ -34,8 +35,9 @@ public sealed class AppConfig
         if (source is null || !File.Exists(source)) return CreateDefault(path);
 
         AppConfig config = JsonConvert.DeserializeObject<AppConfig>(File.ReadAllText(source))
-            ?? throw new InvalidDataException($"Unable to load settings from '{source}'.");
+            ?? throw new InvalidDataException(Tr("InvalidConfig", source));
         config.configPath = path;
+        config.InterfaceLanguage = UiText.ResolveLanguage(config.InterfaceLanguage);
         config.VorbisQuality = Math.Clamp(config.VorbisQuality, -1, 10);
         config.ConversionGainDb = Math.Clamp(config.ConversionGainDb, -12, 0);
 

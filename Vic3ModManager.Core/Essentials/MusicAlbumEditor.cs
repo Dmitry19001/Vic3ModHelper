@@ -8,7 +8,7 @@ public static class MusicAlbumEditor
         string baseId = StringHelpers.FormatString(displayTitle);
         if (string.IsNullOrWhiteSpace(baseId))
         {
-            throw new ArgumentException("The album title must contain a letter, number or underscore.", nameof(title));
+            throw new ArgumentException(Tr("InvalidAlbumTitle"), nameof(title));
         }
         baseId = MusicProjectEntries.PortableFileStem(baseId);
 
@@ -44,12 +44,12 @@ public static class MusicAlbumEditor
 
     private static void EnsureMembership(Mod project, MusicAlbum album)
     {
-        if (!project.MusicAlbums.Contains(album)) throw new ArgumentException("The album does not belong to this project.", nameof(album));
+        if (!project.MusicAlbums.Contains(album)) throw new ArgumentException(Tr("ForeignAlbum"), nameof(album));
     }
 
     private static string ValidateTitle(string title)
     {
-        if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("Enter an album title.", nameof(title));
+        if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException(Tr("EnterAlbumTitle"), nameof(title));
         return title.Trim();
     }
 }

@@ -6,34 +6,40 @@
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="16">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Settings" Classes="heading" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Content="Close" Click="Close_Click" />
+                        <TextBlock Text="{DynamicResource Ui.Settings}" Classes="heading" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="{DynamicResource Ui.Close}" Click="Close_Click" />
                     </Grid>
                     <StackPanel Spacing="12">
-                        <CheckBox x:Name="AskForConversionConfirm" Content="Ask before converting audio to OGG" IsCheckedChanged="PreferenceChanged" />
-                        <CheckBox x:Name="ParallelAudio" Content="Process two audio files at a time" IsCheckedChanged="PreferenceChanged" />
-                        <CheckBox x:Name="AutoSaveSettings" Content="Autosave settings" IsCheckedChanged="PreferenceChanged" />
                         <StackPanel Spacing="6">
-                            <TextBlock Text="Default language for new mods" Classes="label" />
+                            <TextBlock Text="{DynamicResource Ui.InterfaceLanguage}" Classes="label" />
+                            <ComboBox x:Name="InterfaceLanguageSelector" HorizontalAlignment="Stretch"
+                                      AutomationProperties.Name="{DynamicResource Ui.InterfaceLanguage}"
+                                      SelectionChanged="LanguageChanged" />
+                        </StackPanel>
+                        <CheckBox x:Name="AskForConversionConfirm" Content="{DynamicResource Ui.AskBeforeConversion}" IsCheckedChanged="PreferenceChanged" />
+                        <CheckBox x:Name="ParallelAudio" Content="{DynamicResource Ui.ParallelAudio}" IsCheckedChanged="PreferenceChanged" />
+                        <CheckBox x:Name="AutoSaveSettings" Content="{DynamicResource Ui.AutosaveSettings}" IsCheckedChanged="PreferenceChanged" />
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource Ui.NewModLanguage}" Classes="label" />
                             <ComboBox x:Name="LanguageComboBox" HorizontalAlignment="Stretch" SelectionChanged="LanguageChanged" />
                         </StackPanel>
                         <StackPanel Spacing="6">
-                            <TextBlock Text="FFmpeg binary directory" Classes="label" />
+                            <TextBlock Text="{DynamicResource Ui.FfmpegDirectory}" Classes="label" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <TextBox x:Name="FfmpegDirectoryInput" PlaceholderText="Automatic discovery" TextChanged="FfmpegDirectoryChanged" />
-                                <Button Grid.Column="1" Content="Browse…" Click="BrowseFfmpeg_Click" />
+                                <TextBox x:Name="FfmpegDirectoryInput" PlaceholderText="{DynamicResource Ui.AutoDiscover}" TextChanged="FfmpegDirectoryChanged" />
+                                <Button Grid.Column="1" Content="{DynamicResource Ui.Browse}" Click="BrowseFfmpeg_Click" />
                             </Grid>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <TextBlock Classes="muted" Text="Leave empty to use bundled FFmpeg automatically, with PATH as a fallback." VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" />
-                                <Button Grid.Column="1" x:Name="CheckFfmpegButton" Content="Check FFmpeg" Click="CheckFfmpeg_Click" />
+                                <TextBlock Classes="muted" Text="{DynamicResource Ui.FfmpegHint}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" />
+                                <Button Grid.Column="1" x:Name="CheckFfmpegButton" Content="{DynamicResource Ui.CheckFfmpeg}" Click="CheckFfmpeg_Click" />
                             </Grid>
                             <TextBlock x:Name="FfmpegStatus" Classes="muted" IsVisible="False" FontSize="12" />
                         </StackPanel>
                     </StackPanel>
-                    <Button Content="Game audio preview…" Click="FmodPreview_Click" HorizontalAlignment="Stretch" />
-                    <TextBlock Classes="muted" Text="Changes are saved automatically when autosave is enabled." />
+                    <Button Content="{DynamicResource Ui.OpenGamePreview}" Click="FmodPreview_Click" HorizontalAlignment="Stretch" />
+                    <TextBlock Classes="muted" Text="{DynamicResource Ui.AutosaveHint}" />
                     <TextBlock x:Name="SettingsStatus" Classes="muted" IsVisible="False" />
-                    <Button Classes="primary" x:Name="SaveButton" Content="Save settings" HorizontalAlignment="Right" Click="Save_Click" />
+                    <Button Classes="primary" x:Name="SaveButton" Content="{DynamicResource Ui.SaveSettings}" HorizontalAlignment="Right" Click="Save_Click" />
                 </StackPanel>
             </ScrollViewer>
         </Border>

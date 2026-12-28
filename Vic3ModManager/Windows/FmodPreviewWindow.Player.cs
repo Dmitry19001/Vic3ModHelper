@@ -89,16 +89,16 @@ public partial class FmodPreviewWindow
     private void SetStart_Click(object? sender, RoutedEventArgs e)
     {
         loopStart = (uint)Timeline.Value;
-        LoopStart.Content = "In " + Time(loopStart);
-        if (loopEnd <= loopStart) { loopEnd = 0; LoopEnd.Content = "Set end"; Loop.IsChecked = false; }
+        LoopStart.Content = Tr("LoopIn", Time(loopStart));
+        if (loopEnd <= loopStart) { loopEnd = 0; LoopEnd.Content = Tr("SetEnd"); Loop.IsChecked = false; }
         else if (Loop.IsChecked == true) UpdateLoop();
     }
 
     private void SetEnd_Click(object? sender, RoutedEventArgs e)
     {
-        if (Timeline.Value <= loopStart) { ReviewStatus.Text = "Choose an end after the loop start."; return; }
+        if (Timeline.Value <= loopStart) { ReviewStatus.Text = Tr("LoopOrder"); return; }
         loopEnd = (uint)Timeline.Value;
-        LoopEnd.Content = "Out " + Time(loopEnd);
+        LoopEnd.Content = Tr("LoopOut", Time(loopEnd));
         if (Loop.IsChecked == true) UpdateLoop();
         else Loop.IsChecked = true;
         Timeline.Value = loopStart;
@@ -123,7 +123,7 @@ public partial class FmodPreviewWindow
     {
         if (VolumeInput is null || VolumeLabel is null) return;
         VolumeLabel.Text = $"{VolumeInput.Value:0}%";
-        Mute.Content = VolumeInput.Value == 0 ? "Unmute" : "Mute";
+        Mute.Content = VolumeInput.Value == 0 ? Tr("Unmute") : Tr("Mute");
         if (volumePending || client is null) return;
         volumePending = true;
         await RunAsync(async () =>
@@ -148,7 +148,7 @@ public partial class FmodPreviewWindow
         try { await RequestAsync(new(action, !onOutput && pcm is not null ? pcm : path, Volume: MonitorVolume)); }
         catch (IOException) when (!onOutput && File.Exists(path) && pcm is null && client?.IsRuntimeCurrent() == true)
         {
-            PlaybackStatus.Text = "Preparing source audio…";
+            PlaybackStatus.Text = Tr("PreparingSource");
             var tools = await AnalyzerAsync(lifetime.Token);
             pcm = await tools.PreparePcmAsync(path, lifetime.Token);
             await RequestAsync(new(action, pcm, Volume: MonitorVolume));
@@ -174,7 +174,7 @@ public partial class FmodPreviewWindow
         if (review.SourceModified == File.GetLastWriteTimeUtc(review.Source) &&
             (!useOutput || await analyzer!.Cache.FindAsync(review.Source, review.Plan, lifetime.Token) == review.Output)) return;
         current.Review = null;
-        current.Error = "The audio or encoder changed. Render and analyze again.";
+        current.Error = Tr("RenderStale");
         Describe(current);
         onOutput = false;
         ClearPcm();

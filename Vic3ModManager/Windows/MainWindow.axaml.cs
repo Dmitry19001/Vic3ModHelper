@@ -27,6 +27,7 @@ public partial class MainWindow : Window
 
     public MainWindow(ProjectStore projects, AppConfig config, string? startupWarning = null) : this()
     {
+        Title = $"Vic3ModHelper {typeof(MainWindow).Assembly.GetName().Version!.ToString(2)}";
         Projects = projects;
         this.config = config;
         home = new Home(this, config);
@@ -50,7 +51,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            startupWarning = $"Could not list projects: {exception.Message}";
+            startupWarning = Tr("ProjectListError", exception.Message);
         }
 
         RefreshProjectChooser();
@@ -65,7 +66,7 @@ public partial class MainWindow : Window
         modelDirty = true;
         home.RefreshSummary(knownLanguages);
         UpdateSaveButton();
-        Report($"{message} Unsaved changes.");
+        Report(Tr("UnsavedChanges", message));
     }
 
     internal void MarkLocalizationChanged(string message, bool languageStructureChanged = false)
@@ -102,8 +103,8 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             Report(exception.Message);
-            await CustomMessageBox.ShowAsync(this, "Operation failed", exception.Message,
-                new DialogOption("OK", DialogChoice.Confirm, true));
+            await CustomMessageBox.ShowAsync(this, Tr("OperationFailed"), exception.Message,
+                new DialogOption(Tr("OK"), DialogChoice.Confirm, true));
         }
         finally
         {
@@ -122,7 +123,7 @@ public partial class MainWindow : Window
         bool hasProject = ModManager.CurrentMod is not null;
         bool editing = hasProject && home is not null && !home.IsCreating;
         SaveProjectButton.IsEnabled = editing && !exportOperation;
-        SaveProjectButton.Content = editing && musicManager is not null && HasUnsavedChanges ? "Save *" : "Save";
+        SaveProjectButton.Content = editing && musicManager is not null && HasUnsavedChanges ? Tr("SaveDirty") : Tr("Save");
         MusicNavigation.IsEnabled = editing;
         LocalizationNavigation.IsEnabled = editing;
         ExportNavigation.IsEnabled = editing;
@@ -162,7 +163,7 @@ public partial class MainWindow : Window
                 if (await ConfirmLeavingDraftAsync())
                 {
                     ModManager.SwitchMod(selected);
-                    Report($"Opened {selected.Name}.");
+                    Report(Tr("Opened", selected.Name));
                 }
             }
             finally { RefreshProjectChooser(); }
@@ -217,7 +218,7 @@ public partial class MainWindow : Window
 
     internal Mod CreateExportSnapshot()
     {
-        if (ModManager.CurrentMod is not { } mod || home.IsCreating) throw new InvalidOperationException("Open a music project before exporting.");
+        if (ModManager.CurrentMod is not { } mod || home.IsCreating) throw new InvalidOperationException(Tr("OpenBeforeExport"));
         ProjectDraft draft = home.ReadDraft();
         ValidateDraft(draft);
         musicManager.ApplyPendingEdits();
@@ -235,14 +236,14 @@ public partial class MainWindow : Window
         if (!await ConfirmLeavingDraftAsync()) return;
         Navigate("Home");
         home.BeginNew();
-        Report("New project draft.");
+        Report(Tr("NewDraft"));
     }
 
     private static void ValidateDraft(ProjectDraft draft)
     {
         if (draft.Name.Length < 3 || string.IsNullOrWhiteSpace(StringHelpers.FormatString(draft.Name)))
         {
-            throw new ArgumentException("Enter a mod name with at least three characters and a valid filename.");
+            throw new ArgumentException(Tr("InvalidModName"));
         }
     }
 
@@ -250,7 +251,7 @@ public partial class MainWindow : Window
     {
         ValidateDraft(draft);
         var mod = new Mod(draft.Name, draft.Description, draft.Version, defaultLanguage: draft.DefaultLanguage);
-        if (await SaveNewProjectAsync(mod)) Report($"Created and saved {mod.Name}.");
+        if (await SaveNewProjectAsync(mod)) Report(Tr("CreatedSaved", mod.Name));
     }
 
     private async Task<bool> SaveNewProjectAsync(Mod mod)
@@ -259,9 +260,9 @@ public partial class MainWindow : Window
         Mod[] matching = ModManager.AllMods.Where(open => SamePath(Projects.GetPath(open.Name), path)).ToArray();
         if (File.Exists(path) || matching.Length > 0)
         {
-            DialogChoice choice = await CustomMessageBox.ShowAsync(this, "Replace saved project?",
-                $"A project named '{mod.Name}' is already saved or open. Replace it with this project?",
-                new DialogOption("Replace", DialogChoice.Confirm, true), new DialogOption("Cancel", DialogChoice.Cancel));
+            DialogChoice choice = await CustomMessageBox.ShowAsync(this, Tr("ReplaceProject"),
+                Tr("ReplaceProjectQuestion", mod.Name),
+                new DialogOption(Tr("Replace"), DialogChoice.Confirm, true), new DialogOption(Tr("Cancel"), DialogChoice.Cancel));
             if (choice != DialogChoice.Confirm) return false;
         }
 
@@ -289,7 +290,7 @@ public partial class MainWindow : Window
         ValidateDraft(draft);
         if (ModManager.AllMods.Any(open => open != mod && SamePath(Projects.GetPath(open.Name), Projects.GetPath(draft.Name))))
         {
-            throw new IOException($"A project with the name '{draft.Name}' is already open.");
+            throw new IOException(Tr("ProjectAlreadyOpen", draft.Name));
         }
 
         musicManager.ApplyPendingEdits();
@@ -301,7 +302,7 @@ public partial class MainWindow : Window
         home.RefreshSavedProjects();
         RefreshProjectChooser();
         if (currentPage != "Home") Navigate(currentPage);
-        Report($"Saved {mod.Name}.");
+        Report(Tr("Saved", mod.Name));
         return Task.CompletedTask;
     }
 
@@ -312,13 +313,13 @@ public partial class MainWindow : Window
         if (!HasUnsavedChanges) return true;
         if (home.IsCreating)
         {
-            DialogChoice draftChoice = await CustomMessageBox.ShowAsync(this, "Discard new project draft?", "The new project has not been created yet.",
-                new DialogOption("Discard draft", DialogChoice.Discard), new DialogOption("Cancel", DialogChoice.Cancel, true));
+            DialogChoice draftChoice = await CustomMessageBox.ShowAsync(this, Tr("DiscardDraftQuestion"), Tr("ProjectNotCreated"),
+                new DialogOption(Tr("DiscardDraft"), DialogChoice.Discard), new DialogOption(Tr("Cancel"), DialogChoice.Cancel, true));
             return draftChoice == DialogChoice.Discard;
         }
 
-        DialogChoice choice = await CustomMessageBox.ShowAsync(this, "Unsaved project changes", "Save changes to the current project?",
-            new DialogOption("Save", DialogChoice.Save, true), new DialogOption("Discard", DialogChoice.Discard), new DialogOption("Cancel", DialogChoice.Cancel));
+        DialogChoice choice = await CustomMessageBox.ShowAsync(this, Tr("UnsavedProject"), Tr("SaveProjectQuestion"),
+            new DialogOption(Tr("Save"), DialogChoice.Save, true), new DialogOption(Tr("Discard"), DialogChoice.Discard), new DialogOption(Tr("Cancel"), DialogChoice.Cancel));
         if (choice == DialogChoice.Cancel) return false;
         if (choice == DialogChoice.Save) await SaveProjectAsync();
         else DiscardProjectChanges();
@@ -339,7 +340,7 @@ public partial class MainWindow : Window
         }
         modelDirty = false;
         UpdateSaveButton();
-        Report("Discarded unsaved project changes.");
+        Report(Tr("DiscardedChanges"));
     }
 
     internal async Task OpenSavedProjectAsync(string name)
@@ -348,7 +349,7 @@ public partial class MainWindow : Window
         Mod? open = ModManager.AllMods.FirstOrDefault(mod => SamePath(Projects.GetPath(mod.Name), Path.Combine(Projects.DirectoryPath, name + ".json")));
         Mod mod = open ?? Projects.Load(name);
         ActivateProject(mod);
-        Report($"Opened {mod.Name}.");
+        Report(Tr("Opened", mod.Name));
     }
 
     internal async Task BrowseProjectAsync(bool restoreBackup = false)
@@ -356,17 +357,17 @@ public partial class MainWindow : Window
         using IStorageFolder? suggested = await GetPickerFolderAsync(Projects.DirectoryPath);
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = restoreBackup ? "Restore project from backup" : "Open Vic3ModHelper project",
+            Title = restoreBackup ? Tr("RestoreProject") : Tr("OpenProject"),
             SuggestedStartLocation = suggested,
             AllowMultiple = false,
             FileTypeFilter = restoreBackup
-                ? [new FilePickerFileType("Migration backups") { Patterns = ["*_backup_*.json"] }]
-                : [new FilePickerFileType("Vic3ModHelper projects") { Patterns = ["*.json"] }]
+                ? [new FilePickerFileType(Tr("MigrationBackups")) { Patterns = ["*_backup_*.json"] }]
+                : [new FilePickerFileType(Tr("ProjectFiles")) { Patterns = ["*.json"] }]
         });
         if (files.Count == 0) return;
         using IStorageFile file = files[0];
-        string path = file.TryGetLocalPath() ?? throw new IOException("The selected project does not have a local filesystem path.");
-        if (restoreBackup && !ProjectStore.IsBackup(path)) throw new InvalidDataException("Select a migration backup.");
+        string path = file.TryGetLocalPath() ?? throw new IOException(Tr("LocalProject"));
+        if (restoreBackup && !ProjectStore.IsBackup(path)) throw new InvalidDataException(Tr("SelectBackup"));
         await OpenExternalProjectAsync(path);
     }
 
@@ -378,11 +379,11 @@ public partial class MainWindow : Window
         {
             Mod? open = ModManager.AllMods.FirstOrDefault(project => SamePath(Projects.GetPath(project.Name), Projects.GetPath(mod.Name)));
             ActivateProject(open ?? Projects.Load(path, isExternalFile: true));
-            Report($"Opened {mod.Name}.");
+            Report(Tr("Opened", mod.Name));
         }
         else if (await SaveNewProjectAsync(mod))
         {
-            Report($"Opened and saved {mod.Name}.");
+            Report(Tr("OpenedSaved", mod.Name));
         }
     }
 
@@ -394,13 +395,13 @@ public partial class MainWindow : Window
         using IStorageFolder? suggested = await GetPickerFolderAsync(start);
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Select a Victoria 3 mod folder",
+            Title = Tr("SelectModFolder"),
             SuggestedStartLocation = suggested,
             AllowMultiple = false
         });
         if (folders.Count == 0) return;
         using IStorageFolder folder = folders[0];
-        string path = folder.TryGetLocalPath() ?? throw new IOException("The selected mod does not have a local filesystem path.");
+        string path = folder.TryGetLocalPath() ?? throw new IOException(Tr("LocalMod"));
         await ImportModAsync(path);
     }
 
@@ -412,20 +413,20 @@ public partial class MainWindow : Window
     internal async Task ImportModAsync(string directory)
     {
         if (!await ConfirmLeavingDraftAsync()) return;
-        Report($"Importing {Path.GetFileName(directory)}…");
+        Report(Tr("Importing", Path.GetFileName(directory)));
         ModImportResult result = await Task.Run(() => new ModImporter().Import(directory));
         if (result.Warnings.Count > 0)
         {
             string warnings = string.Join(Environment.NewLine, result.Warnings.Take(15));
-            if (result.Warnings.Count > 15) warnings += $"\n… plus {result.Warnings.Count - 15} more warnings.";
-            DialogChoice choice = await CustomMessageBox.ShowAsync(this, "Import warnings", warnings,
-                new DialogOption("Continue import", DialogChoice.Confirm, true), new DialogOption("Cancel", DialogChoice.Cancel));
-            if (choice != DialogChoice.Confirm) { Report("Import canceled."); return; }
+            if (result.Warnings.Count > 15) warnings += Tr("MoreWarnings", result.Warnings.Count - 15);
+            DialogChoice choice = await CustomMessageBox.ShowAsync(this, Tr("ImportWarnings"), warnings,
+                new DialogOption(Tr("ContinueImport"), DialogChoice.Confirm, true), new DialogOption(Tr("Cancel"), DialogChoice.Cancel));
+            if (choice != DialogChoice.Confirm) { Report(Tr("ImportCanceled")); return; }
         }
 
         if (await SaveNewProjectAsync(result.Project))
         {
-            Report($"Imported and saved {result.Project.Name}: {result.Project.MusicAlbums.Count} albums, {result.Project.MusicAlbums.Sum(album => album.Songs.Count)} tracks.");
+            Report(Tr("ImportedSaved", result.Project.Name, result.Project.MusicAlbums.Count, result.Project.MusicAlbums.Sum(album => album.Songs.Count)));
         }
     }
 
@@ -435,6 +436,15 @@ public partial class MainWindow : Window
     {
         MainChrome.IsEnabled = false;
         Settings.Open(this, config);
+    }
+
+    internal void RefreshLanguage()
+    {
+        home.RefreshLanguage();
+        musicManager.RefreshLanguage();
+        if (currentPage == "Localization Manager") localizationManager.RefreshTable();
+        if (currentPage == "Export") exportPage.RefreshLanguage();
+        UpdateSaveButton();
     }
 
     internal void OnSettingsClosed()
@@ -459,8 +469,8 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             Report(exception.Message);
-            await CustomMessageBox.ShowAsync(this, "Unable to save changes", exception.Message,
-                new DialogOption("OK", DialogChoice.Confirm, true));
+            await CustomMessageBox.ShowAsync(this, Tr("UnableToSave"), exception.Message,
+                new DialogOption(Tr("OK"), DialogChoice.Confirm, true));
         }
         finally
         {

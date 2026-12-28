@@ -38,12 +38,12 @@ public static class FmodHost
                     if (line is null) return 0;
                     try
                     {
-                        FmodRequest request = JsonSerializer.Deserialize<FmodRequest>(line) ?? throw new InvalidDataException("Invalid audio request.");
+                        FmodRequest request = JsonSerializer.Deserialize<FmodRequest>(line) ?? throw new InvalidDataException(Tr("InvalidAudioRequest"));
                         switch (request.Command)
                         {
-                            case "open": player.Open(request.Path ?? throw new ArgumentException("No audio file selected.")); break;
+                            case "open": player.Open(request.Path ?? throw new ArgumentException(Tr("NoAudioSelected"))); break;
                             case "play": player.Play(); break;
-                            case "switch": player.Switch(request.Path ?? throw new ArgumentException("Select audio."), request.Volume); break;
+                            case "switch": player.Switch(request.Path ?? throw new ArgumentException(Tr("SelectAudio")), request.Volume); break;
                             case "pause": player.Pause(); break;
                             case "loop": player.SetLoop(request.Milliseconds, request.LoopEnd); break;
                             case "seek": player.Seek(request.Milliseconds); break;
@@ -51,7 +51,7 @@ public static class FmodHost
                             case "volume": player.SetVolume(request.Volume); break;
                             case "status": break;
                             case "quit": Write(player.Status()); return 0;
-                            default: throw new ArgumentException("Unknown audio command.");
+                            default: throw new ArgumentException(Tr("UnknownCommand"));
                         }
                         player.Update();
                         Write(player.Status());

@@ -64,7 +64,7 @@ public static class MusicTrackEditor
     public static bool RenameTrack(Mod project, MusicAlbum album, Song song, string title)
     {
         EnsureTrack(project, album, song);
-        if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("Enter a track title.", nameof(title));
+        if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException(Tr("EnterTrackTitle"), nameof(title));
         string displayTitle = title.Trim();
         if (string.IsNullOrWhiteSpace(song.Title?.Key))
         {
@@ -119,18 +119,18 @@ public static class MusicTrackEditor
     private static (string Path, int Duration) ReadAudio(string filePath, Lazy<FfmpegInstallation> ffmpeg, CancellationToken cancellationToken)
     {
         string path = Path.GetFullPath(filePath);
-        if (!File.Exists(path)) throw new FileNotFoundException("The audio file no longer exists.", path);
+        if (!File.Exists(path)) throw new FileNotFoundException(Tr("AudioGone"), path);
         return (path, AudioMetadata.ReadDuration(path, ffmpeg, cancellationToken));
     }
 
     private static void EnsureAlbum(Mod project, MusicAlbum album)
     {
-        if (!project.MusicAlbums.Contains(album)) throw new ArgumentException("The album does not belong to this project.", nameof(album));
+        if (!project.MusicAlbums.Contains(album)) throw new ArgumentException(Tr("ForeignAlbum"), nameof(album));
     }
 
     private static void EnsureTrack(Mod project, MusicAlbum album, Song song)
     {
         EnsureAlbum(project, album);
-        if (!album.Songs.Contains(song)) throw new ArgumentException("The track does not belong to this album.", nameof(song));
+        if (!album.Songs.Contains(song)) throw new ArgumentException(Tr("ForeignTrack"), nameof(song));
     }
 }

@@ -17,6 +17,7 @@ public partial class App : Application
             ApplicationPaths paths = smokeDirectory is null
                 ? ApplicationPaths.ForCurrentUser()
                 : new ApplicationPaths(Path.Combine(smokeDirectory, "config"), Path.Combine(smokeDirectory, "data"), Path.Combine(smokeDirectory, "cache"));
+            UiText.SetLanguage(smokeTest ? "en" : System.Globalization.CultureInfo.CurrentUICulture.Name);
             var projects = new ProjectStore(paths.ProjectsDirectory, smokeTest ? null : Path.Combine(Environment.CurrentDirectory, "Mods"));
             AppConfig config;
             string? startupWarning = null;
@@ -28,7 +29,7 @@ public partial class App : Application
             {
                 if (smokeTest) throw;
                 config = AppConfig.CreateDefault(paths.ConfigurationFile);
-                startupWarning = $"Could not load preferences: {exception.Message}";
+                startupWarning = Tr("LoadPreferencesError", exception.Message);
                 if (File.Exists(paths.ConfigurationFile))
                 {
                     try
@@ -37,11 +38,14 @@ public partial class App : Application
                     }
                     catch (Exception backupError)
                     {
-                        startupWarning += $" Preferences backup failed: {backupError.Message}";
+                        startupWarning += Tr("BackupPreferencesError", backupError.Message);
                     }
                 }
             }
 
+            // Keep the existing English smoke checks deterministic under any desktop locale.
+            if (smokeTest) config.InterfaceLanguage = "en";
+            InterfaceLanguage.Apply(config.InterfaceLanguage);
             var window = new MainWindow(projects, config, startupWarning);
             desktop.MainWindow = window;
             if (smokeTest)

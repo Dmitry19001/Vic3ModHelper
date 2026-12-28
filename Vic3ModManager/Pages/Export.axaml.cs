@@ -19,6 +19,7 @@ public partial class Export : UserControl
     private string projectName = string.Empty;
     private CancellationTokenSource? activeExport;
     private string? lastOutput;
+    private string statusKey = "ReadyToExport";
     internal bool IsExporting => activeExport is not null;
     internal ModExportResult? LastResult { get; private set; }
 
@@ -60,13 +61,27 @@ public partial class Export : UserControl
         UpdateDestination();
     }
 
+    internal void RefreshLanguage()
+    {
+        UpdateSummary();
+        UpdateDestination();
+        UpdateStatus(statusKey);
+    }
+
+    private void UpdateStatus(string key)
+    {
+        statusKey = key;
+        ExportStatus.Text = key == "ExportComplete" && LastResult is { SkippedTracks: > 0 } result
+            ? Tr("ExportWithSkips", result.SkippedTracks) : Tr(key);
+    }
+
     private void DefaultsChanged(object? sender, RoutedEventArgs e)
     {
         if (loadingDefaults || project is null || VorbisQualityInput.Value is not decimal q || ConversionGainInput.Value is not decimal g) return;
         var defaults = new AudioDefaults(q, g);
         if (AudioDefaults.For(project, config) == defaults) return;
         project.AudioDefaults = defaults;
-        owner.MarkProjectChanged("Changed project audio defaults.");
+        owner.MarkProjectChanged(Tr("AudioDefaultsChanged"));
         UpdateSummary();
     }
 
@@ -84,13 +99,13 @@ public partial class Export : UserControl
             int albums = mod.MusicAlbums.Count;
             int languages = LocalizationEditor.GetLanguages(mod).Count;
             int covers = mod.MusicAlbums.Count(album => Path.GetExtension(album.CoverImagePath)?.ToLowerInvariant() is ".png" or ".jpg" or ".jpeg");
-            ConversionInfo.Text = "Checking audio…";
+            ConversionInfo.Text = Tr("CheckingAudio");
             var size = await AudioTuning.SummarizeAsync(mod, AudioDefaults.For(mod, config), request.Token);
             if (request.IsCancellationRequested) return;
-            ProjectCounts.Text = $"{albums} album(s) · {size.References} track(s) · {languages} language(s)";
-            ConversionInfo.Text = size.References == 0 ? "Add audio tracks in Music Manager before exporting." :
-                $"{size.Files} audio file(s) · {size.Conversions} to convert · {size.Custom} custom · {covers} cover conversion(s)\n" +
-                $"Audio size ≈ {size.Bytes / 1048576d:0.0} MiB" + (size.Unknown > 0 ? $" + {size.Unknown} unmeasured" : "");
+            ProjectCounts.Text = Tr("ProjectCounts", albums, size.References, languages);
+            ConversionInfo.Text = size.References == 0 ? Tr("AddTracksBeforeExport") :
+                Tr("ConversionCounts", size.Files, size.Conversions, size.Custom, covers) +
+                Tr("AudioSize", size.Bytes / 1048576d) + (size.Unknown > 0 ? Tr("UnknownSize", size.Unknown) : "");
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex) { if (!request.IsCancellationRequested) ConversionInfo.Text = ex.Message; }
@@ -104,7 +119,7 @@ public partial class Export : UserControl
         if (OutputPath is null || BeginExportButton is null || OpenOutputButton is null) return;
         try
         {
-            OutputPath.Text = project is null ? "Choose a project first." : ExportDestination.GetDirectory(ExportPathTextBox.Text ?? string.Empty, projectName);
+            OutputPath.Text = project is null ? Tr("ChooseProject") : ExportDestination.GetDirectory(ExportPathTextBox.Text ?? string.Empty, projectName);
             BeginExportButton.IsEnabled = !IsExporting && project?.MusicAlbums.Any(album => album.Songs.Count > 0) == true;
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or InvalidDataException or NotSupportedException)
@@ -122,11 +137,11 @@ public partial class Export : UserControl
             using IStorageFolder? suggested = await owner.GetPickerFolderAsync(ExportPathTextBox.Text ?? string.Empty);
             var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "Choose the Victoria 3 mod directory", SuggestedStartLocation = suggested, AllowMultiple = false
+                Title = Tr("ChooseModFolder"), SuggestedStartLocation = suggested, AllowMultiple = false
             });
             if (folders.Count == 0) return;
             using IStorageFolder folder = folders[0];
-            ExportPathTextBox.Text = folder.TryGetLocalPath() ?? throw new IOException("Select a local directory.");
+            ExportPathTextBox.Text = folder.TryGetLocalPath() ?? throw new IOException(Tr("SelectLocalDirectory"));
         });
     }
 
@@ -140,8 +155,8 @@ public partial class Export : UserControl
         if (activeExport is null || activeExport.IsCancellationRequested) return;
         activeExport.Cancel();
         CancelExportButton.IsEnabled = false;
-        ExportStatus.Text = "Canceling export…";
-        AppendLog("Cancellation requested.");
+        ExportStatus.Text = Tr("CancelingExport");
+        AppendLog(Tr("CancellationRequested"));
     }
 
     private async Task StartExportAsync()
@@ -152,8 +167,8 @@ public partial class Export : UserControl
         LastResult = null;
         ResetLog();
         SetControlsRunning(true);
-        ExportStatus.Text = "Preparing export…";
-        owner.Report("Preparing mod export…");
+        ExportStatus.Text = Tr("PreparingExport");
+        owner.Report(Tr("PreparingModExport"));
         try
         {
             Mod snapshot = owner.CreateExportSnapshot();
@@ -180,12 +195,12 @@ public partial class Export : UserControl
             }
             if (replace)
             {
-                DialogChoice choice = await CustomMessageBox.ShowAsync(owner, "Replace existing export?",
-                    $"Replace the entire folder below with the new mod export? Files from the previous export will be removed after the new mod is ready.\n\n{destination}",
-                    new DialogOption("Replace folder", DialogChoice.Confirm), new DialogOption("Cancel", DialogChoice.Cancel, true));
+                DialogChoice choice = await CustomMessageBox.ShowAsync(owner, Tr("ReplaceExport"),
+                    Tr("ReplaceExportQuestion", destination),
+                    new DialogOption(Tr("ReplaceFolder"), DialogChoice.Confirm), new DialogOption(Tr("Cancel"), DialogChoice.Cancel, true));
                 if (choice != DialogChoice.Confirm) { FinishCanceled(); return; }
             }
-            AppendLog($"Exporting {snapshot.Name} to {destination}");
+            AppendLog(Tr("ExportDestination", snapshot.Name, destination));
             var reporter = new Progress<ExportStageProgress>(update =>
             {
                 if (activeExport != cancellation || cancellation.IsCancellationRequested) return;
@@ -203,7 +218,7 @@ public partial class Export : UserControl
                 VorbisQuality: VorbisQualityInput.Value ?? config.VorbisQuality,
                 ConversionGainDb: ConversionGainInput.Value ?? config.ConversionGainDb, Workers: config.AudioWorkers);
             if (audioConversions > 0 && !skipAudio)
-                AppendLog($"Audio conversion: Vorbis quality {options.VorbisQuality:0.#}, gain {options.ConversionGainDb:0.#} dB.");
+                AppendLog(Tr("ConversionSettings", options.VorbisQuality, options.ConversionGainDb));
             ModExportResult result = await Task.Run(() => new ModExporter().ExportAsync(snapshot, destination,
                 ffmpegDirectory: config.FfmpegDirectory, cancellationToken: cancellation.Token, options: options, stageProgress: reporter));
             LastResult = result;
@@ -211,22 +226,22 @@ public partial class Export : UserControl
             ExportProgressBar.IsIndeterminate = false;
             ExportProgressBar.Value = 100;
             ExportPercentage.Text = "100%";
-            ExportStatus.Text = result.SkippedTracks == 0 ? "Export complete" : $"Export complete · {result.SkippedTracks} track reference(s) skipped";
-            AppendLog($"Export complete. {result.Albums} album(s), {result.Tracks} track(s), {result.CopiedAudioFiles} copied, {result.EncodedAudioFiles} newly encoded, {result.ReusedAudioFiles} reused audio file(s), {result.ConvertedCovers} converted cover(s).");
+            UpdateStatus("ExportComplete");
+            AppendLog(Tr("ExportSummary", result.Albums, result.Tracks, result.CopiedAudioFiles, result.EncodedAudioFiles, result.ReusedAudioFiles, result.ConvertedCovers));
             if (result.RetainedBackupDirectory is not null)
-                AppendLog($"Previous export cleanup was incomplete. Remaining files are at {result.RetainedBackupDirectory}.");
+                AppendLog(Tr("CleanupError", result.RetainedBackupDirectory));
             config.ExportDirectory = parent;
             config.VorbisQuality = options.VorbisQuality;
             config.ConversionGainDb = options.ConversionGainDb;
             SavePreferences();
-            owner.Report($"Exported {snapshot.Name}.");
+            owner.Report(Tr("Exported", snapshot.Name));
         }
         catch (OperationCanceledException) { FinishCanceled(); }
         catch (Exception exception)
         {
-            ExportStatus.Text = "Export failed";
+            UpdateStatus("ExportFailed");
             AppendLog(exception.Message);
-            owner.Report("Export failed. See the export log.");
+            owner.Report(Tr("SeeExportLog"));
         }
         finally
         {
@@ -238,15 +253,15 @@ public partial class Export : UserControl
 
     private void FinishCanceled()
     {
-        ExportStatus.Text = "Export canceled";
-        AppendLog("Export canceled.");
-        owner.Report("Export canceled.");
+        UpdateStatus("ExportCanceled");
+        AppendLog(Tr("ExportCanceledLog"));
+        owner.Report(Tr("ExportCanceledLog"));
     }
 
     private void SavePreferences()
     {
         try { config.Save(); }
-        catch (Exception exception) { AppendLog($"Could not save export preferences: {exception.Message}"); }
+        catch (Exception exception) { AppendLog(Tr("SaveExportError", exception.Message)); }
     }
 
     private void SetControlsRunning(bool running)
@@ -266,7 +281,7 @@ public partial class Export : UserControl
         ExportProgressBar.IsIndeterminate = false;
         ExportProgressBar.Value = 0;
         ExportPercentage.Text = "0%";
-        ExportStatus.Text = "Ready to export";
+        UpdateStatus("ReadyToExport");
     }
 
     private void AppendLog(string message)
@@ -289,7 +304,7 @@ public partial class Export : UserControl
         await owner.RunOperationAsync(async () =>
         {
             if (!await owner.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path)))
-                throw new IOException($"Could not open '{path}'.");
+                throw new IOException(Tr("OpenError", path));
         });
     }
 }

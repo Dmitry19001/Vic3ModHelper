@@ -18,7 +18,7 @@ public partial class FmodPreviewWindow
         public AudioReview? Review { get; set; }
         public string? Error { get; set; }
         public TextBlock Details { get; } = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#B9BBBB") };
-        public CheckBox Select { get; } = new() { IsVisible = false, Content = "Apply gain", FontSize = 12 };
+        public CheckBox Select { get; } = new() { IsVisible = false, Content = Tr("ApplyGain"), FontSize = 12 };
     }
 
     private readonly List<Entry> tracks = [];
@@ -35,7 +35,7 @@ public partial class FmodPreviewWindow
     {
         this.owner = owner;
         this.mod = mod;
-        Title = Heading.Text = "Audio tuning";
+        Title = Heading.Text = Tr("AudioTuning");
         Width = 1080;
         MinWidth = 940;
         Height = 820;
@@ -43,13 +43,13 @@ public partial class FmodPreviewWindow
         ShowGame.IsChecked = false;
         ChooseAudio.IsVisible = false;
         ReviewSidebar.IsVisible = TuningOptions.IsVisible = CompareBar.IsVisible = true;
-        Footnote.Text = "Track changes use project Save and Discard. Volume and loudness matching only affect playback.";
+        Footnote.Text = Tr("TuningHint");
         loading = true;
         string language = GameLanguages.GetProjectDefaultName(mod);
         foreach (var album in mod.MusicAlbums)
         foreach (var song in album.Songs)
         {
-            var entry = new Entry(album, song, song.Title?.ToStringByLanguage(language) ?? song.Id ?? "Untitled");
+            var entry = new Entry(album, song, song.Title?.ToStringByLanguage(language) ?? song.Id ?? Tr("Untitled"));
             tracks.Add(entry);
             var heading = new TextBlock { Text = entry.Title, TextTrimming = TextTrimming.CharacterEllipsis };
             ToolTip.SetTip(heading, entry.Title);
@@ -79,7 +79,7 @@ public partial class FmodPreviewWindow
         foreach (var row in tracks)
         {
             if (row.Review?.Decoder is not { } decoder || decoder.LibraryHash == identity) continue;
-            row.Review = row.Review with { Decoder = null, DecoderError = "Game audio runtime changed. Analyze again for new FMOD counts." };
+            row.Review = row.Review with { Decoder = null, DecoderError = Tr("DecoderChanged") };
             Describe(row);
         }
         ShowReview();
@@ -90,12 +90,12 @@ public partial class FmodPreviewWindow
         var song = item.Song;
         var summary = item.Review is { } r
             ? $"{r.Result.TruePeak:0.0} dBTP · {r.Result.Loudness:0.0} LUFS" +
-              (r.Decoder is null ? "" : $" · {r.Decoder.FullScale} full-scale")
-            : item.Error is not null ? "Failed · select for details" : song.Tuning is null ? "Inherited" : "Custom";
+              (r.Decoder is null ? "" : Tr("FullScaleCount", r.Decoder.FullScale))
+            : item.Error is not null ? Tr("SelectForError") : song.Tuning is null ? Tr("Inherited") : Tr("Custom");
         item.Details.Text = $"{item.Album.Title.ToStringByLanguage(GameLanguages.GetProjectDefaultName(mod))} · {summary}";
         item.Select.IsVisible = item.Review?.SuggestedGain is not null;
         if (item.Review?.SuggestedGain is decimal value)
-            item.Select.Content = $"Apply {value:0.0} dB" + (item.Review.Plan.Convert ? "" : " · re-encode");
+            item.Select.Content = Tr("GainValue", value) + (item.Review.Plan.Convert ? "" : Tr("ReencodeNote"));
         else item.Select.IsChecked = false;
     }
 
@@ -104,7 +104,7 @@ public partial class FmodPreviewWindow
         if (current is null) return;
         loading = true;
         Song s = current.Song;
-        Heading.Text = $"Audio tuning  ·  {current.Title}";
+        Heading.Text = Tr("TrackTuning", current.Title);
         var p = AudioTuning.Resolve(s, Defaults);
         bool originalVorbis = !AudioMetadata.RequiresConversion(s.OriginalPath);
         TrackCount.Text = $"{Queue.SelectedIndex + 1} / {tracks.Count}";
@@ -118,9 +118,9 @@ public partial class FmodPreviewWindow
         ConversionFields.IsEnabled = p.Convert;
         Quality.IsEnabled = CustomQuality.IsChecked == true;
         Gain.IsEnabled = CustomGain.IsChecked == true;
-        RenderButton.Content = p.Convert ? "Render and analyze" : "Analyze original";
-        Effective.Text = p.Convert ? $"Output quality {p.Quality:0.0}  ·  {p.GainDb:0.0} dB\nProject defaults {Defaults.Quality:0.0}  ·  {Defaults.GainDb:0.0} dB"
-            : "Original Vorbis will be copied unchanged.";
+        RenderButton.Content = p.Convert ? Tr("RenderAnalyze") : Tr("AnalyzeOriginal");
+        Effective.Text = p.Convert ? Tr("QualitySummary", p.Quality, p.GainDb, Defaults.Quality, Defaults.GainDb)
+            : Tr("CopyVorbis");
         loading = false;
         ShowReview();
     }
@@ -131,21 +131,21 @@ public partial class FmodPreviewWindow
         var review = current.Review;
         Measurements.IsVisible = LoopPanel.IsVisible = review is not null;
         Match.IsEnabled = review is not null;
-        ReviewStatus.Text = current.Error ?? (review is null ? "Analyze to see levels and compare the game output." :
-            review.Result.TruePeak <= AudioAnalysis.Target ? "True peak meets the −1 dBTP target." :
-            review.SuggestedGain is null ? "Above target at the minimum gain." : "Above −1 dBTP. Review the suggested gain below.");
+        ReviewStatus.Text = current.Error ?? (review is null ? Tr("AnalyzeHint") :
+            review.Result.TruePeak <= AudioAnalysis.Target ? Tr("PeakWithinTarget") :
+            review.SuggestedGain is null ? Tr("PeakAboveMinimum") : Tr("PeakAboveTarget"));
         Wave.Show(onOutput ? review?.Result : review?.Original, onOutput ? review?.Decoder : null);
         UpdateControls();
         if (review is null) return;
-        static string Stats(AudioLevels a) => $"{a.Codec.ToUpperInvariant()} · {a.Rate} Hz · {a.Channels} ch · {a.Kbps:0} kbps · {a.Bytes / 1048576d:0.00} MiB\n" +
-            $"{a.SamplePeak:0.0} dBFS sample peak   ·   {a.TruePeak:0.0} dBTP   ·   {a.Loudness:0.0} LUFS";
+        static string Stats(AudioLevels a) => Tr("AudioFormat", a.Codec.ToUpperInvariant(), a.Rate, a.Channels, a.Kbps, a.Bytes / 1048576d) +
+            Tr("AudioPeaks", a.SamplePeak, a.TruePeak, a.Loudness);
         SourceStats.Text = "A   " + Stats(review.Original);
         ResultStats.Text = "B   " + Stats(review.Result);
         FmodStats.Text = review.Decoder is { } d ?
-            $"FMOD {d.Version}   ·   {d.FullScale:N0} full-scale samples   ·   Orange above −1 dBFS, red at full scale in B" :
-            review.DecoderError ?? "Connect the game and analyze again for FMOD sample counts.";
+            Tr("DecoderPeaks", d.Version, d.FullScale) :
+            review.DecoderError ?? Tr("ConnectForStats");
         ApplyGain.IsVisible = review.SuggestedGain is not null;
-        ApplyGain.Content = (review.Plan.Convert ? "Apply " : "Re-encode at ") + $"{review.SuggestedGain:0.0} dB and verify";
+        ApplyGain.Content = review.Plan.Convert ? Tr("ApplyGainVerify", review.SuggestedGain) : Tr("ReencodeVerify", review.SuggestedGain);
     }
 
     private void Previous_Click(object? sender, RoutedEventArgs e) => Queue.SelectedIndex = Math.Max(0, Queue.SelectedIndex - 1);
@@ -169,8 +169,8 @@ public partial class FmodPreviewWindow
             onOutput = false;
             loopStart = loopEnd = 0;
             Loop.IsChecked = false;
-            LoopStart.Content = "Set start";
-            LoopEnd.Content = "Set end";
+            LoopStart.Content = Tr("SetStart");
+            LoopEnd.Content = Tr("SetEnd");
             UpdateFields();
             ClearPcm();
             await OpenAudioAsync(next.Song.OriginalPath ?? string.Empty);
@@ -187,7 +187,7 @@ public partial class FmodPreviewWindow
             row.Error = null;
             Describe(row);
         }
-        owner.MarkProjectChanged($"Updated audio settings for {target.Title}.");
+        owner.MarkProjectChanged(Tr("TuningUpdated", target.Title));
     }
 
     private async Task EditAsync(TrackTuning settings)
@@ -229,7 +229,7 @@ public partial class FmodPreviewWindow
             (ReplaceCustom.IsChecked == true || t.Song.Tuning?.GainDb is null) &&
             (AllowReencode.IsChecked == true || t.Review.Plan.Convert))
             .DistinctBy(t => t.Output, StringComparer.OrdinalIgnoreCase).ToArray();
-        if (selected.Length == 0) { ReviewStatus.Text = "Select suggested gains and allow any required replacements or re-encoding."; return; }
+        if (selected.Length == 0) { ReviewStatus.Text = Tr("SelectGains"); return; }
         await ApplySuggestionsAsync(selected);
     }
 
@@ -247,7 +247,7 @@ public partial class FmodPreviewWindow
             {
                 if (review?.SuggestedGain is not decimal gain || review != row.Review ||
                     !await review.IsCurrentAsync(lifetime.Token) || review.Plan != AudioTuning.Resolve(row.Song, Defaults))
-                    throw new IOException($"The review for {row.Title} is stale. Analyze again before applying gains.");
+                    throw new IOException(Tr("ReviewStale", row.Title));
                 changes[row.Output] = (row.Song.Tuning ?? new TrackTuning()) with
                 {
                     GainDb = gain, ReencodeVorbis = !AudioMetadata.RequiresConversion(row.Song.OriginalPath)
@@ -261,7 +261,7 @@ public partial class FmodPreviewWindow
                 row.Error = null;
                 Describe(row);
             }
-            owner.MarkProjectChanged($"Updated gain for {selected.Length} audio file(s).");
+            owner.MarkProjectChanged(Tr("GainUpdated", selected.Length));
             UpdateFields();
             applied = true;
         });
@@ -284,7 +284,7 @@ public partial class FmodPreviewWindow
             var defaults = Defaults;
             var jobs = list.Select(entry => (Entry: entry, Source: entry.Song.OriginalPath ?? "", entry.Song.Tuning)).ToArray();
             var parallel = new ParallelOptions { MaxDegreeOfParallelism = config.AudioWorkers, CancellationToken = cts.Token };
-            ReviewStatus.Text = $"Analyzing {list.Length} audio file(s)…";
+            ReviewStatus.Text = Tr("Analyzing", list.Length);
             await Parallel.ForEachAsync(jobs, parallel, async (job, token) =>
             {
                 string? error = null;
@@ -302,7 +302,7 @@ public partial class FmodPreviewWindow
                         config.GameDirectory != game || (job.Entry.Song.OriginalPath ?? "") != job.Source) return;
                     if (error is not null) failed++;
                     completed++;
-                    ReviewStatus.Text = $"Analyzed {completed} of {list.Length}   ·   {job.Entry.Title}";
+                    ReviewStatus.Text = Tr("AnalysisProgress", completed, list.Length, job.Entry.Title);
                     foreach (var row in byOutput[job.Entry.Output])
                     {
                         row.Error = error;
@@ -316,11 +316,11 @@ public partial class FmodPreviewWindow
             });
             cts.Token.ThrowIfCancellationRequested();
             if (list.Length > 1)
-                ReviewStatus.Text = $"Analyzed {completed - failed} of {list.Length}   ·   {failed} failed   ·   {list.Count(t => t.Review?.SuggestedGain != null)} gain suggestions";
+                ReviewStatus.Text = Tr("AnalysisSummary", completed - failed, list.Length, failed, list.Count(t => t.Review?.SuggestedGain != null));
             RevealTrack();
             if (Match.IsChecked == true) Volume_Changed(null, new RoutedEventArgs());
         }
-        catch (OperationCanceledException) { if (!closed) ReviewStatus.Text = $"Canceled after {completed} of {list.Length}."; }
+        catch (OperationCanceledException) { if (!closed) ReviewStatus.Text = Tr("AnalysisCanceled", completed, list.Length); }
         catch (Exception ex) { ReviewStatus.Text = ex.Message; }
         finally
         {

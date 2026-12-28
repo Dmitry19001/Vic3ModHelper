@@ -46,11 +46,11 @@ public partial class CustomMessageBox : Window
 
     public static Task<DialogChoice> ShowConversionAsync(Window owner, int tracksToConvert)
     {
-        return ShowAsync(owner, "Convert music", $"{tracksToConvert} track reference(s) require conversion to OGG Vorbis using FFmpeg. Skipping conversion excludes these tracks from the exported music definitions and categories.",
-            new DialogOption("Convert", DialogChoice.Convert, true),
-            new DialogOption("Convert, don't ask again", DialogChoice.ConvertDontAsk),
-            new DialogOption("Skip tracks requiring conversion", DialogChoice.SkipConversion),
-            new DialogOption("Cancel export", DialogChoice.Cancel));
+        return ShowAsync(owner, Tr("ConvertMusic"), Tr("ConversionQuestion", tracksToConvert),
+            new DialogOption(Tr("Convert"), DialogChoice.Convert, true),
+            new DialogOption(Tr("ConvertAlways"), DialogChoice.ConvertDontAsk),
+            new DialogOption(Tr("SkipConversion"), DialogChoice.SkipConversion),
+            new DialogOption(Tr("CancelExport"), DialogChoice.Cancel));
     }
 
     private void Dialog_KeyDown(object? sender, KeyEventArgs e)

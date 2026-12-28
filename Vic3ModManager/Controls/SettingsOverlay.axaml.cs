@@ -11,11 +11,12 @@ public partial class SettingsOverlay : UserControl
     private MainWindow? owner;
     private AppConfig? config;
     private bool loading;
-    private readonly GameLanguageOption[] languages = GameLanguageOption.GetAll();
+    private GameLanguageOption[] languages = GameLanguageOption.GetAll();
 
     public SettingsOverlay()
     {
         InitializeComponent();
+        InterfaceLanguageSelector.ItemsSource = InterfaceLanguage.Options;
         LanguageComboBox.ItemsSource = languages;
     }
 
@@ -24,6 +25,7 @@ public partial class SettingsOverlay : UserControl
         owner = window;
         config = preferences;
         loading = true;
+        InterfaceLanguageSelector.SelectedItem = InterfaceLanguage.Options.First(item => item.Code == config.InterfaceLanguage);
         AskForConversionConfirm.IsChecked = config.AskForConversionConfirm;
         ParallelAudio.IsChecked = config.ParallelAudio;
         AutoSaveSettings.IsChecked = config.AutoSaveIsEnabled;
@@ -39,12 +41,16 @@ public partial class SettingsOverlay : UserControl
     private GameLanguages.DefaultLanguages SelectedLanguage =>
         (LanguageComboBox.SelectedItem as GameLanguageOption)?.Value ?? GameLanguages.DefaultLanguages.English;
 
+    private string SelectedInterfaceLanguage =>
+        (InterfaceLanguageSelector.SelectedItem as InterfaceLanguage)?.Code ?? UiText.Language;
+
     private string FfmpegDirectory => FfmpegDirectoryInput.Text?.Trim() ?? string.Empty;
 
     internal bool HasChanges => config is not null &&
         (config.AskForConversionConfirm != (AskForConversionConfirm.IsChecked == true) ||
          config.ParallelAudio != (ParallelAudio.IsChecked == true) ||
          config.AutoSaveIsEnabled != (AutoSaveSettings.IsChecked == true) ||
+         config.InterfaceLanguage != SelectedInterfaceLanguage ||
          config.ModDefaultLanguage != SelectedLanguage ||
          (config.FfmpegDirectory ?? string.Empty) != FfmpegDirectory);
 
@@ -68,29 +74,45 @@ public partial class SettingsOverlay : UserControl
     internal bool SavePreferences()
     {
         if (config is null) return false;
-        var previous = (config.AskForConversionConfirm, config.AutoSaveIsEnabled, config.ModDefaultLanguage, config.FfmpegDirectory, config.ParallelAudio);
+        var previous = (config.AskForConversionConfirm, config.AutoSaveIsEnabled, config.ModDefaultLanguage, config.FfmpegDirectory, config.ParallelAudio, config.InterfaceLanguage);
         config.AskForConversionConfirm = AskForConversionConfirm.IsChecked == true;
         config.ParallelAudio = ParallelAudio.IsChecked == true;
         config.AutoSaveIsEnabled = AutoSaveSettings.IsChecked == true;
+        config.InterfaceLanguage = SelectedInterfaceLanguage;
         config.ModDefaultLanguage = SelectedLanguage;
         config.FfmpegDirectory = FfmpegDirectory;
         try
         {
             config.Save();
-            SettingsStatus.Text = "Settings saved.";
-            SettingsStatus.IsVisible = true;
-            SaveButton.IsEnabled = false;
-            owner?.Report("Settings saved.");
-            return true;
         }
         catch (Exception exception)
         {
-            (config.AskForConversionConfirm, config.AutoSaveIsEnabled, config.ModDefaultLanguage, config.FfmpegDirectory, config.ParallelAudio) = previous;
-            SettingsStatus.Text = $"Could not save settings: {exception.Message}";
+            (config.AskForConversionConfirm, config.AutoSaveIsEnabled, config.ModDefaultLanguage, config.FfmpegDirectory, config.ParallelAudio, config.InterfaceLanguage) = previous;
+            SettingsStatus.Text = Tr("SaveSettingsError", exception.Message);
             SettingsStatus.IsVisible = true;
             SaveButton.IsEnabled = true;
             return false;
         }
+
+        if (UiText.Language != config.InterfaceLanguage)
+        {
+            loading = true;
+            try
+            {
+                InterfaceLanguage.Apply(config.InterfaceLanguage);
+                languages = GameLanguageOption.GetAll();
+                LanguageComboBox.ItemsSource = languages;
+                LanguageComboBox.SelectedItem = languages.FirstOrDefault(item => item.Value == config.ModDefaultLanguage) ?? languages[1];
+                FfmpegStatus.IsVisible = false;
+                owner?.RefreshLanguage();
+            }
+            finally { loading = false; }
+        }
+        SettingsStatus.Text = Tr("SettingsSaved");
+        SettingsStatus.IsVisible = true;
+        SaveButton.IsEnabled = false;
+        owner?.Report(Tr("SettingsSaved"));
+        return true;
     }
 
     private async void BrowseFfmpeg_Click(object? sender, RoutedEventArgs e)
@@ -101,13 +123,13 @@ public partial class SettingsOverlay : UserControl
             using IStorageFolder? suggested = await window.GetPickerFolderAsync(FfmpegDirectory);
             var folders = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "Choose the FFmpeg binary directory",
+                Title = Tr("ChooseFfmpegDirectory"),
                 SuggestedStartLocation = suggested,
                 AllowMultiple = false
             });
             if (folders.Count == 0) return;
             using IStorageFolder folder = folders[0];
-            FfmpegDirectoryInput.Text = folder.TryGetLocalPath() ?? throw new IOException("Select a local directory.");
+            FfmpegDirectoryInput.Text = folder.TryGetLocalPath() ?? throw new IOException(Tr("SelectLocalDirectory"));
         });
     }
 
@@ -117,12 +139,12 @@ public partial class SettingsOverlay : UserControl
     {
         string directory = FfmpegDirectory;
         CheckFfmpegButton.IsEnabled = false;
-        FfmpegStatus.Text = "Checking FFmpeg and ffprobe…";
+        FfmpegStatus.Text = Tr("CheckingFfmpeg");
         FfmpegStatus.IsVisible = true;
         try
         {
             FfmpegInstallation installation = await FfmpegTools.FindAsync(directory);
-            FfmpegStatus.Text = $"Ready (libvorbis available): {installation.FfmpegPath}";
+            FfmpegStatus.Text = Tr("FfmpegReady", installation.FfmpegPath);
             return true;
         }
         catch (Exception exception)
@@ -151,9 +173,9 @@ public partial class SettingsOverlay : UserControl
         if (owner is null) return true;
         if (HasChanges)
         {
-            DialogChoice choice = await CustomMessageBox.ShowAsync(owner, "Unsaved settings", "Save your settings changes?",
-                new DialogOption("Save", DialogChoice.Save, true), new DialogOption("Discard", DialogChoice.Discard),
-                new DialogOption("Cancel", DialogChoice.Cancel));
+            DialogChoice choice = await CustomMessageBox.ShowAsync(owner, Tr("UnsavedSettings"), Tr("SaveSettingsQuestion"),
+                new DialogOption(Tr("Save"), DialogChoice.Save, true), new DialogOption(Tr("Discard"), DialogChoice.Discard),
+                new DialogOption(Tr("Cancel"), DialogChoice.Cancel));
             if (choice == DialogChoice.Cancel) return false;
             if (choice == DialogChoice.Save && !SavePreferences()) return false;
         }

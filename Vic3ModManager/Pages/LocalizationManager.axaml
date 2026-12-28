@@ -5,7 +5,7 @@
     <Grid RowDefinitions="Auto,*" Margin="24,21" RowSpacing="16">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Spacing="4">
-                <TextBlock Classes="heading" Text="Localization Manager" />
+                <TextBlock Classes="heading" Text="{DynamicResource Ui.LocalizationManager}" />
                 <TextBlock x:Name="ProjectName" Classes="muted" />
             </StackPanel>
             <TextBlock x:Name="LocalizationCounts" Grid.Column="1" Classes="muted" VerticalAlignment="Center" />
@@ -18,10 +18,10 @@
                         <TextBlock x:Name="LocalizationFileName" Classes="section" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="DefaultLanguageLabel" Classes="muted" FontSize="12" />
                     </StackPanel>
-                    <Button Grid.Column="1" x:Name="AddLanguageButton" Classes="primary" Content="Add language…" Click="AddLanguage_Click" />
+                    <Button Grid.Column="1" x:Name="AddLanguageButton" Classes="primary" Content="{DynamicResource Ui.AddLanguagePrompt}" Click="AddLanguage_Click" />
                 </Grid>
                 <TextBlock Grid.Row="1" x:Name="LocalizationStatus" Classes="muted" FontSize="12"
-                           Text="Edit translations in the table. Missing values use the localization key on export." />
+                           Text="{DynamicResource Ui.TranslationHint}" />
                 <Grid Grid.Row="2">
                     <ScrollViewer x:Name="TableScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Left">
                         <Grid RowDefinitions="Auto,*" x:Name="TableLayout">

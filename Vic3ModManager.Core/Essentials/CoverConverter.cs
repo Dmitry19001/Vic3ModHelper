@@ -10,16 +10,16 @@ internal static class CoverConverter
     {
         cancellationToken.ThrowIfCancellationRequested();
         using FileStream input = File.OpenRead(source);
-        using SKCodec codec = SKCodec.Create(input) ?? throw new InvalidDataException("Could not decode the cover image.");
+        using SKCodec codec = SKCodec.Create(input) ?? throw new InvalidDataException(Tr("DecodeCoverError"));
         if (codec.EncodedFormat is not (SKEncodedImageFormat.Png or SKEncodedImageFormat.Jpeg))
-            throw new InvalidDataException("A PNG or JPEG cover image is required.");
+            throw new InvalidDataException(Tr("CoverFormat"));
 
         using SKColorSpace colorSpace = SKColorSpace.CreateSrgb();
         var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Unpremul, colorSpace);
-        if (info.Width <= 0 || info.Height <= 0) throw new InvalidDataException("Invalid cover image dimensions.");
+        if (info.Width <= 0 || info.Height <= 0) throw new InvalidDataException(Tr("CoverDimensions"));
         var pixels = new byte[checked(info.Width * info.Height * 4)];
         SKCodecResult result = codec.GetPixels(info, pixels);
-        if (result != SKCodecResult.Success) throw new InvalidDataException($"Could not decode the complete cover image ({result}).");
+        if (result != SKCodecResult.Success) throw new InvalidDataException(Tr("CoverIncomplete", result));
         cancellationToken.ThrowIfCancellationRequested();
 
         // The existing RadioTapok covers use legacy ARGB8888 DDS surfaces with one top level.
@@ -32,6 +32,6 @@ internal static class CoverConverter
         await encoder.EncodeToStreamAsync(pixels, info.Width, info.Height, PixelFormat.Bgra32, output, cancellationToken)
             .ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        if (output.Length <= 128) throw new InvalidDataException("The DDS encoder produced no image data.");
+        if (output.Length <= 128) throw new InvalidDataException(Tr("EmptyDds"));
     }
 }

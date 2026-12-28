@@ -55,16 +55,16 @@ public sealed class ModExporter
         options ??= new ModExportOptions();
         mod = ProjectStore.Copy(mod);
         string destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destinationDirectory));
-        stageProgress?.Report(new ExportStageProgress(0, 0, "Validating project and source files…"));
+        stageProgress?.Report(new ExportStageProgress(0, 0, Tr("Validating")));
         ExportDestination.Validate(mod, destination, options.ReplaceExisting);
         bool replaceExisting = options.ReplaceExisting && Directory.Exists(destination);
         string modName = StringHelpers.FormatString(mod.Name);
-        if (string.IsNullOrWhiteSpace(modName)) throw new InvalidDataException("The mod name is empty or invalid.");
+        if (string.IsNullOrWhiteSpace(modName)) throw new InvalidDataException(Tr("EmptyModName"));
         modName = MusicProjectEntries.PortableFileStem(modName);
         ExportData data = Prepare(mod, options, cancellationToken);
         int tracks = data.Categories.Sum(category => category.TrackIds.Count);
         if (options.RequireTracks && tracks == 0)
-            throw new InvalidDataException(data.SkippedTracks == 0 ? "Add at least one audio track before exporting." : "No tracks remain after skipping audio conversion.");
+            throw new InvalidDataException(data.SkippedTracks == 0 ? Tr("NeedTrack") : Tr("NoExportTracks"));
         ValidateOutputPaths(data, modName);
         ValidateCopiedMedia(data, cancellationToken);
         JObject metadata = CreateMetadata(mod);
@@ -73,7 +73,7 @@ public sealed class ModExporter
         int coverConversions = data.Files.Values.Count(file => file.Action == ExportFileAction.ConvertCover);
         if (audioConversions > 0)
         {
-            stageProgress?.Report(new ExportStageProgress(0, 0, "Checking FFmpeg and the Vorbis encoder…"));
+            stageProgress?.Report(new ExportStageProgress(0, 0, Tr("CheckingVorbis")));
             ffmpeg = await FfmpegTools.FindAsync(ffmpegDirectory, cancellationToken).ConfigureAwait(false);
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -82,7 +82,7 @@ public sealed class ModExporter
         int total = data.Files.Count + 6; // validation, media files, four generated file stages, and publishing
         int steps = 1;
         stageProgress?.Report(new ExportStageProgress(steps, total,
-            $"Validated {tracks} track(s), {audioConversions} audio conversion(s), {coverConversions} cover conversion(s). Skipped {data.SkippedTracks} track reference(s) requiring audio conversion."));
+            Tr("Validated", tracks, audioConversions, coverConversions, data.SkippedTracks)));
         string parent = Path.GetDirectoryName(destination)!;
         Directory.CreateDirectory(parent);
         string staging = Path.Combine(parent, $".vic3-export-{Guid.NewGuid():N}");
@@ -107,15 +107,15 @@ public sealed class ModExporter
                     {
                         case ExportFileAction.ConvertAudio:
                             AudioPlan plan = file.Value.Plan!;
-                            Report($"Preparing {file.Key} at quality {plan.Quality}, gain {plan.GainDb} dB");
+                            Report(Tr("PreparingTrack", file.Key, plan.Quality, plan.GainDb));
                             if (await previews!.ExportAsync(file.Value.Source, plan, path, token).ConfigureAwait(false))
                             {
                                 Interlocked.Increment(ref reused);
-                                Report($"Using verified preview for {file.Key}");
+                                Report(Tr("ReusingPreview", file.Key));
                             }
                             break;
                         case ExportFileAction.ConvertCover:
-                            Report($"Converting cover: {Path.GetFileName(file.Value.Source)}");
+                            Report(Tr("ConvertingCover", Path.GetFileName(file.Value.Source)));
                             await CoverConverter.ConvertToDdsAsync(file.Value.Source, path, token).ConfigureAwait(false);
                             break;
                         default:
@@ -125,32 +125,32 @@ public sealed class ModExporter
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    throw new IOException($"Could not prepare '{file.Key}' from '{file.Value.Source}': {exception.Message}", exception);
+                    throw new IOException(Tr("FilePreparationError", file.Key, file.Value.Source, exception.Message), exception);
                 }
                 lock (reporting)
                 {
                     completed++;
                     progress?.Report(new ExportMediaProgress(completed, data.Files.Count, file.Key, file.Value.Action));
-                    stageProgress?.Report(new ExportStageProgress(++steps, total, $"Prepared {file.Key}"));
+                    stageProgress?.Report(new ExportStageProgress(++steps, total, Tr("Prepared", file.Key)));
                 }
             }).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
             WriteFile(staging, ".metadata/metadata.json", metadata.ToString(Formatting.Indented), new UTF8Encoding(false));
-            stageProgress?.Report(new ExportStageProgress(++steps, total, "Generated mod metadata."));
+            stageProgress?.Report(new ExportStageProgress(++steps, total, Tr("GeneratedMod")));
             cancellationToken.ThrowIfCancellationRequested();
             WriteMusicDefinitions(data, modName, staging);
-            stageProgress?.Report(new ExportStageProgress(++steps, total, "Generated music definitions."));
+            stageProgress?.Report(new ExportStageProgress(++steps, total, Tr("GeneratedMusic")));
             cancellationToken.ThrowIfCancellationRequested();
             WriteCategories(data, modName, staging);
-            stageProgress?.Report(new ExportStageProgress(++steps, total, "Generated music player categories."));
+            stageProgress?.Report(new ExportStageProgress(++steps, total, Tr("GeneratedCategories")));
             cancellationToken.ThrowIfCancellationRequested();
             WriteLocalizations(data, modName, staging);
-            stageProgress?.Report(new ExportStageProgress(++steps, total, "Generated localization files."));
+            stageProgress?.Report(new ExportStageProgress(++steps, total, Tr("GeneratedTranslations")));
 
             cancellationToken.ThrowIfCancellationRequested();
             ExportDestination.Validate(mod, destination, replaceExisting);
-            stageProgress?.Report(new ExportStageProgress(steps, total, "Publishing the complete export…"));
+            stageProgress?.Report(new ExportStageProgress(steps, total, Tr("Publishing")));
             cancellationToken.ThrowIfCancellationRequested();
             string? backup = ExportDestination.Publish(staging, destination, replaceExisting);
             return new ModExportResult(destination, data.Categories.Count, tracks, data.SkippedTracks, audioConversions, coverConversions, backup,
@@ -202,7 +202,7 @@ public sealed class ModExporter
             cancellationToken.ThrowIfCancellationRequested();
             string albumId = ValidateScriptKey(album.Id);
             string albumKey = AddLocalizations(data, album.Title);
-            if (!albumIds.Add(albumId)) throw new InvalidDataException($"Duplicate album ID '{albumId}'.");
+            if (!albumIds.Add(albumId)) throw new InvalidDataException(Tr("DuplicateAlbum", albumId));
 
             var category = new CategoryDefinition(albumId, albumKey, []);
             foreach (Song song in album.Songs)
@@ -211,7 +211,7 @@ public sealed class ModExporter
                 string output = AudioTuning.Output(album, song);
                 var input = (song.OriginalPath, song.Tuning);
                 if (outputs.TryGetValue(output, out var other) && other != input)
-                    throw new InvalidDataException($"Multiple files would be exported to '{output}'. Shared tracks must have the same source and tuning.");
+                    throw new InvalidDataException(Tr("SharedOutput", output));
                 outputs[output] = input;
                 AudioPlan plan = AudioTuning.Plan(song.Tuning, defaults, ConvertAudio(song, facts));
                 if (options.SkipAudioConversion && plan.Convert)
@@ -222,7 +222,7 @@ public sealed class ModExporter
                 TrackDefinition track = PrepareTrack(data, album, song, plan);
                 if (data.Tracks.TryGetValue(track.Id, out TrackDefinition? previous) && previous != track)
                 {
-                    throw new InvalidDataException($"Conflicting music definitions for '{track.Id}'.");
+                    throw new InvalidDataException(Tr("MusicConflict", track.Id));
                 }
 
                 data.Tracks[track.Id] = track;
@@ -236,7 +236,7 @@ public sealed class ModExporter
                 {
                     ".dds" => ExportFileAction.Copy,
                     ".png" or ".jpg" or ".jpeg" => ExportFileAction.ConvertCover,
-                    _ => throw new NotSupportedException($"Unsupported cover image '{album.CoverImagePath}'. Use PNG, JPEG or DDS.")
+                    _ => throw new NotSupportedException(Tr("UnsupportedCover", album.CoverImagePath))
                 };
                 AddFile(data, $"gfx/interface/illustrations/music_player/{albumId}.dds", album.CoverImagePath, action, FileKind.Cover);
             }
@@ -247,7 +247,7 @@ public sealed class ModExporter
         {
             if (string.IsNullOrWhiteSpace(mod.SourceModDirectory))
             {
-                throw new InvalidDataException("The original mod folder is required to copy its additional files.");
+                throw new InvalidDataException(Tr("NeedOriginalMod"));
             }
 
             foreach (string file in mod.AdditionalFiles)
@@ -272,17 +272,17 @@ public sealed class ModExporter
 
     private static TrackDefinition PrepareTrack(ExportData data, MusicAlbum album, Song song, AudioPlan plan)
     {
-        LocalizableTextEntry title = song.Title ?? throw new InvalidDataException("A track is missing its title.");
+        LocalizableTextEntry title = song.Title ?? throw new InvalidDataException(Tr("MissingTitle"));
         string titleKey = AddLocalizations(data, title);
         string id = ValidateScriptKey(MusicProjectEntries.TrackId(song));
-        string source = song.OriginalPath ?? throw new InvalidDataException($"Track '{id}' has no audio source.");
+        string source = song.OriginalPath ?? throw new InvalidDataException(Tr("MissingTrackSource", id));
         ExportFileAction action = plan.Convert ? ExportFileAction.ConvertAudio : ExportFileAction.Copy;
 
         string musicPath = MusicProjectEntries.ExportMusicPath(album, song);
         musicPath = ModRelativePath.Normalize(musicPath);
         if (!musicPath.StartsWith("music/", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException($"Track '{id}' has an invalid game music path '{musicPath}'.");
+            throw new InvalidDataException(Tr("InvalidTrackPath", id, musicPath));
         }
         AddFile(data, musicPath, source, action, FileKind.Audio, plan);
 
@@ -294,14 +294,14 @@ public sealed class ModExporter
     {
         string relative = ModRelativePath.Normalize(relativePath);
         string fullSource = Path.GetFullPath(source);
-        if (!File.Exists(fullSource)) throw new FileNotFoundException($"Source file was not found: '{fullSource}'.", fullSource);
+        if (!File.Exists(fullSource)) throw new FileNotFoundException(Tr("SourceNotFound", fullSource), fullSource);
 
         var planned = new ExportFile(fullSource, action, kind, plan);
         if (data.Files.TryGetValue(relative, out ExportFile? previous))
         {
             if (previous.Source != planned.Source || previous.Action != planned.Action || !data.Files.Keys.Contains(relative, StringComparer.Ordinal))
             {
-                throw new InvalidDataException($"Multiple files would be exported to '{relative}'.");
+                throw new InvalidDataException(Tr("DuplicateDestination", relative));
             }
             return;
         }
@@ -319,12 +319,12 @@ public sealed class ModExporter
         {
             string relative = ModRelativePath.Normalize(path);
             if (!files.Add(relative) || directories.Contains(relative))
-                throw new InvalidDataException($"Multiple output entries use '{relative}'.");
+                throw new InvalidDataException(Tr("OutputCollision", relative));
             int separator = relative.LastIndexOf('/');
             while (separator >= 0)
             {
                 string directory = relative[..separator];
-                if (files.Contains(directory)) throw new InvalidDataException($"An output file conflicts with directory '{directory}'.");
+                if (files.Contains(directory)) throw new InvalidDataException(Tr("OutputDirectoryConflict", directory));
                 directories.Add(directory);
                 separator = directory.LastIndexOf('/');
             }
@@ -341,13 +341,13 @@ public sealed class ModExporter
                 if (file.Kind == FileKind.Audio)
                 {
                     using var vorbis = new NVorbis.VorbisReader(file.Source);
-                    if (vorbis.TotalTime <= TimeSpan.Zero) throw new InvalidDataException("The OGG Vorbis stream is empty.");
+                    if (vorbis.TotalTime <= TimeSpan.Zero) throw new InvalidDataException(Tr("EmptyVorbis"));
                 }
                 else DdsCoverDecoder.Read(file.Source);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                throw new InvalidDataException($"Invalid {(file.Kind == FileKind.Audio ? "OGG Vorbis audio" : "DDS cover")} '{file.Source}': {exception.Message}", exception);
+                throw new InvalidDataException(Tr(file.Kind == FileKind.Audio ? "BadAudio" : "BadCover", file.Source, exception.Message), exception);
             }
         }
     }
@@ -365,7 +365,7 @@ public sealed class ModExporter
     {
         if (string.IsNullOrWhiteSpace(key) || key.Any(character => char.IsWhiteSpace(character) || char.IsControl(character) || character is '=' or '{' or '}' or '#' or '"'))
         {
-            throw new InvalidDataException($"Invalid music identifier '{key}'.");
+            throw new InvalidDataException(Tr("InvalidMusicId", key));
         }
 
         return key;
@@ -374,7 +374,7 @@ public sealed class ModExporter
     private static string AddLocalizations(ExportData data, LocalizableTextEntry entry)
     {
         string key = ValidateScriptKey(entry.Key);
-        if (key.Contains(':')) throw new InvalidDataException($"Invalid localization key '{key}'.");
+        if (key.Contains(':')) throw new InvalidDataException(Tr("InvalidKey", key));
 
         if (!data.Localization.TryGetValue(key, out Dictionary<string, string>? translations))
         {
@@ -387,10 +387,10 @@ public sealed class ModExporter
             string language = GameLanguages.NormalizeName(translation.Language);
             string text = translation.Text ?? string.Empty;
             try { LocalizationEditor.ValidateText(text); }
-            catch (ArgumentException exception) { throw new InvalidDataException($"Localization '{key}' in {language}: {exception.Message}", exception); }
+            catch (ArgumentException exception) { throw new InvalidDataException(Tr("LocalizationError", key, language, exception.Message), exception); }
             if (translations.TryGetValue(language, out string? previous) && previous != text)
             {
-                throw new InvalidDataException($"Conflicting translations of '{key}' in {language}.");
+                throw new InvalidDataException(Tr("LocalizationConflict", key, language));
             }
             translations[language] = text;
         }

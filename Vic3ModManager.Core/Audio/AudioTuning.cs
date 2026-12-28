@@ -78,14 +78,14 @@ public static class AudioTuning
         decimal quality = tuning?.Quality ?? defaults.Quality;
         decimal gain = tuning?.GainDb ?? defaults.GainDb;
         if (quality is < -1 or > 10 || gain is < -12 or > 0)
-            throw new InvalidDataException("Quality must be between −1 and 10 and gain between −12 and 0 dB.");
+            throw new InvalidDataException(Tr("InvalidQualityGain"));
         return new(quality, gain, convert);
     }
 
     public static bool Apply(Mod mod, MusicAlbum album, Song song, TrackTuning tuning)
     {
         if (!mod.MusicAlbums.Contains(album) || !album.Songs.Contains(song))
-            throw new ArgumentException("Select a track in this project.");
+            throw new ArgumentException(Tr("SelectTrack"));
         return ApplyMany(mod, new Dictionary<string, TrackTuning>(StringComparer.OrdinalIgnoreCase) { [Output(album, song)] = tuning });
     }
 

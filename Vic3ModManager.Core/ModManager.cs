@@ -36,7 +36,7 @@ public static class ModManager
     {
         ArgumentNullException.ThrowIfNull(replacement);
         int index = CurrentMod is null ? -1 : AllMods.IndexOf(CurrentMod);
-        if (index < 0) throw new InvalidOperationException("There is no active project to replace.");
+        if (index < 0) throw new InvalidOperationException(Tr("NoActiveProject"));
         AllMods[index] = replacement;
         CurrentMod = replacement;
         OnModSwitched?.Invoke(null, EventArgs.Empty);

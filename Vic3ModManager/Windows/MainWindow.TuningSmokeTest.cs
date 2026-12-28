@@ -114,13 +114,14 @@ public partial class MainWindow
             var row = (StackPanel)queue.Items[queue.SelectedIndex + 1]!;
             var select = row.Children.OfType<CheckBox>().Single();
             Check(select.IsVisible, "Batch analysis offers a gain for the second track");
+            var unselected = album.Songs.Where(s => s != album.Songs[1]).Select(s => (Song: s, Before: s.Tuning)).ToArray();
             select.IsChecked = true;
             Click("ApplyBatch");
             Check(album.Songs[1].Tuning?.GainDb == 0, "Batch protects custom gain");
             Find<CheckBox>("ReplaceCustom").IsChecked = true;
             Click("ApplyBatch");
             await Wait(() => album.Songs[1].Tuning?.GainDb < 0 && Find<Button>("AnalyzeAlbum").IsEnabled, "Apply and verify only selected suggestions", 800);
-            Check(album.Songs.Skip(2).All(s => s.Tuning is null), "Unselected tracks unchanged");
+            Check(unselected.All(item => item.Song.Tuning == item.Before), "Unselected tracks unchanged");
             Find<ListBox>("Queue").SelectedIndex = 0;
             await Wait(() => Find<CheckBox>("Reencode").IsVisible && Find<Button>("PlayButton").IsEnabled, "Navigate to original Vorbis");
             Find<CheckBox>("Reencode").IsChecked = true;

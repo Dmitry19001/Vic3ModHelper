@@ -46,17 +46,17 @@ public static class AudioMetadata
         string output = FfmpegTools.RunAsync(ffmpeg.Value.FfprobePath,
             ["-v", "error", "-protocol_whitelist", "file", "-select_streams", "a:0", "-show_entries",
                 "stream=codec_name,sample_rate,channels,duration:stream_tags=DURATION:format=duration", "-of", "json", filePath],
-            $"Reading audio from '{Path.GetFileName(filePath)}'", cancellationToken).GetAwaiter().GetResult();
+            Tr("ReadingSource", Path.GetFileName(filePath)), cancellationToken).GetAwaiter().GetResult();
         using JsonDocument document = JsonDocument.Parse(output);
         JsonElement root = document.RootElement;
         if (!root.TryGetProperty("streams", out JsonElement streams) || streams.GetArrayLength() == 0)
-            throw new InvalidDataException("The selected media file has no audio stream.");
+            throw new InvalidDataException(Tr("NoAudioStream"));
         JsonElement stream = streams[0];
         if (!stream.TryGetProperty("codec_name", out JsonElement codec) || string.IsNullOrWhiteSpace(codec.GetString()) || codec.GetString() == "unknown")
-            throw new InvalidDataException("FFprobe could not identify the audio codec.");
+            throw new InvalidDataException(Tr("UnknownCodec"));
         if (!stream.TryGetProperty("channels", out JsonElement channels) || !channels.TryGetInt32(out int channelCount) || channelCount <= 0 ||
             !stream.TryGetProperty("sample_rate", out JsonElement sampleRate) || !int.TryParse(sampleRate.GetString(), out int rate) || rate <= 0)
-            throw new InvalidDataException("The selected media file has no readable audio stream.");
+            throw new InvalidDataException(Tr("UnreadableAudio"));
 
         if (TryReadDuration(stream, out duration)) return duration;
         if (stream.TryGetProperty("tags", out JsonElement tags) && tags.TryGetProperty("DURATION", out JsonElement audioDuration) &&
@@ -124,7 +124,7 @@ public static class AudioMetadata
     private static int ToSeconds(double seconds)
     {
         if (!double.IsFinite(seconds) || seconds < 0 || seconds > int.MaxValue)
-            throw new InvalidDataException("Invalid audio duration.");
+            throw new InvalidDataException(Tr("InvalidDuration"));
         return (int)seconds;
     }
 }

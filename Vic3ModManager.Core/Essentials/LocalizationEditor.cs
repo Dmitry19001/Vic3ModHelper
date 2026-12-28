@@ -33,7 +33,7 @@ public sealed class LocalizationIndex
     {
         string column = GameLanguages.NormalizeName(language);
         if (!columns.Contains(column) || !entries.TryGetValue(key, out var targets))
-            throw new ArgumentException($"Missing localization cell '{key}' in '{language}'.");
+            throw new ArgumentException(Tr("MissingCell", key, language));
         return LocalizationEditor.SetTranslations(targets, column, text);
     }
 }
@@ -56,7 +56,7 @@ public static class LocalizationEditor
         GetValidLanguageId(normalized);
         if (GetLanguages(project).Any(language => GameLanguages.SameLanguage(language, normalized) &&
             (replacing is null || !GameLanguages.SameLanguage(language, replacing))))
-            throw new ArgumentException($"The language '{normalized}' already exists.");
+            throw new ArgumentException(Tr("DuplicateLanguage", normalized));
         return normalized;
     }
 
@@ -98,7 +98,7 @@ public static class LocalizationEditor
     {
         string column = RequireLanguage(project, language);
         LocalizableTextEntry[] entries = MusicProjectEntries.Localizations(project).Distinct().Where(entry => entry.Key == key).ToArray();
-        if (entries.Length == 0) throw new ArgumentException($"Localization key '{key}' was not found.");
+        if (entries.Length == 0) throw new ArgumentException(Tr("MissingKey", key));
         return SetTranslations(entries, column, text);
     }
 
@@ -129,21 +129,21 @@ public static class LocalizationEditor
         string suffix = id[2..];
         if (string.IsNullOrEmpty(suffix) || suffix.Any(character => !char.IsLetterOrDigit(character) && character != '_') ||
             MusicProjectEntries.PortableFileStem(suffix) != suffix)
-            throw new ArgumentException($"Invalid localization language '{name}'. Use a game language or an identifier containing letters, digits and underscores.");
+            throw new ArgumentException(Tr("InvalidLanguage", name));
         return id;
     }
 
     internal static void ValidateText(string text)
     {
         if (text.Any(character => char.IsControl(character) && character is not ('\r' or '\n' or '\t')))
-            throw new ArgumentException("The translation contains an unsupported control character.");
+            throw new ArgumentException(Tr("InvalidTranslation"));
     }
 
     private static string RequireLanguage(Mod project, string name)
     {
         string language = GameLanguages.NormalizeName(name);
         if (!GetLanguages(project).Contains(language, StringComparer.Ordinal))
-            throw new ArgumentException($"Localization language '{name}' was not found.");
+            throw new ArgumentException(Tr("LanguageNotFound", name));
         return language;
     }
 

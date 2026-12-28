@@ -12,7 +12,7 @@ public static class DdsCoverDecoder
         using FileStream stream = File.OpenRead(path);
         var header = new DdsHeader(stream);
         if (header.Width == 0 || header.Height == 0 || (ulong)header.Width * header.Height > (ulong)Math.Clamp(maxPixels, 1, int.MaxValue / 4))
-            throw new InvalidDataException("Invalid DDS image dimensions.");
+            throw new InvalidDataException(Tr("DdsDimensions"));
         stream.Position = 0;
         using MemoryStream? packedRows = PrepareUncompressedSurface(stream, header, out bool forceOpaque);
         using Dds image = Dds.Create(packedRows ?? (Stream)stream, new PfimConfig());
@@ -21,7 +21,7 @@ public static class DdsCoverDecoder
         int bytesPerPixel = image.BitsPerPixel / 8;
         int rowBytes = checked(image.Width * bytesPerPixel);
         if (image.Stride < rowBytes || image.DataLen < (long)image.Stride * (image.Height - 1) + rowBytes)
-            throw new InvalidDataException("Incomplete DDS pixel data.");
+            throw new InvalidDataException(Tr("IncompleteDds"));
 
         var pixels = new byte[checked(image.Width * image.Height * 4)];
         bool opaque = forceOpaque || (image.Header.PixelFormat.FourCC == CompressionAlgorithm.None && image.Header.PixelFormat.ABitMask == 0);
@@ -59,7 +59,7 @@ public static class DdsCoverDecoder
                         pixel[3] = image.Format == ImageFormat.R5g5b5a1 && (packed & 0x8000) == 0 ? (byte)0 : (byte)255;
                         break;
                     default:
-                        throw new NotSupportedException($"DDS pixel format {image.Format} is unsupported.");
+                        throw new NotSupportedException(Tr("DdsFormat", image.Format));
                 }
             }
         }
@@ -98,7 +98,7 @@ public static class DdsCoverDecoder
             return null;
         }
         if (pitch * header.Height > stream.Length - fileHeader.Length)
-            throw new InvalidDataException("Incomplete DDS pixel data.");
+            throw new InvalidDataException(Tr("IncompleteDds"));
         BinaryPrimitives.WriteUInt32LittleEndian(fileHeader.AsSpan(20, 4), (uint)rowBytes);
         // The cover preview uses the top-level surface only, so subsequent mipmaps can be omitted.
         BinaryPrimitives.WriteUInt32LittleEndian(fileHeader.AsSpan(28, 4), 1);

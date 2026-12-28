@@ -4,16 +4,16 @@
         Width="440" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False" KeyDown="Dialog_KeyDown">
     <StackPanel Margin="24" Spacing="12">
-        <TextBlock Classes="label" Text="Language" />
+        <TextBlock Classes="label" Text="{DynamicResource Ui.Language}" />
         <ComboBox x:Name="LanguageSelector" HorizontalAlignment="Stretch" SelectionChanged="LanguageChanged" />
         <StackPanel x:Name="CustomLanguagePanel" Spacing="5" IsVisible="False">
-            <TextBlock Classes="label" Text="Custom language identifier" />
+            <TextBlock Classes="label" Text="{DynamicResource Ui.CustomIdentifier}" />
             <TextBox x:Name="CustomLanguageInput" PlaceholderText="ukrainian" />
-            <TextBlock Classes="muted" FontSize="12" Text="Use letters, digits and underscores." />
+            <TextBlock Classes="muted" FontSize="12" Text="{DynamicResource Ui.IdentifierHint}" />
         </StackPanel>
         <TextBlock x:Name="ValidationError" Foreground="#E5AD79" TextWrapping="Wrap" IsVisible="False" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
-            <Button Content="Cancel" Click="Cancel_Click" />
+            <Button Content="{DynamicResource Ui.Cancel}" Click="Cancel_Click" />
             <Button x:Name="ConfirmButton" Classes="primary" IsDefault="True" Click="Confirm_Click" />
         </StackPanel>
     </StackPanel>

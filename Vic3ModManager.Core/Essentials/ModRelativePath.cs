@@ -10,7 +10,7 @@ internal static class ModRelativePath
                 MusicProjectEntries.PortableFileStem(part.Split('.')[0]) != part.Split('.')[0] ||
                 part.Any(character => char.IsControl(character) || character is ':' or '*' or '?' or '"' or '<' or '>' or '|')))
         {
-            throw new InvalidDataException($"Invalid relative mod path '{relativePath}'.");
+            throw new InvalidDataException(Tr("InvalidRelativePath", relativePath));
         }
 
         return normalized;

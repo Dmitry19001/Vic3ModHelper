@@ -57,6 +57,7 @@ public partial class MainWindow
             createAlbum.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(musicManager.SelectedAlbum?.Id == "First_album" && HasUnsavedChanges, "Create and select album");
             Check(coverImage.Source is null && coverPlaceholder.IsVisible && !removeCover.IsEnabled, "New album has a cover placeholder");
+            await TestInterfaceLanguagesAsync();
             albumTitle.Text = "Renamed album";
             renameAlbum.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(musicManager.SelectedAlbum?.Id == "First_album" && musicManager.SelectedAlbum.Title.ToString() == "Renamed album", "Rename keeps album ID");

@@ -16,13 +16,13 @@ public partial class LanguageNameDialog : Window
     {
         this.project = project;
         this.previous = previous;
-        Title = previous is null ? "Add language" : "Rename language";
-        ConfirmButton.Content = previous is null ? "Add" : "Rename";
+        Title = previous is null ? Tr("AddLanguage") : Tr("RenameLanguage");
+        ConfirmButton.Content = previous is null ? Tr("Add") : Tr("Rename");
         GameLanguageOption[] options = GameLanguageOption.GetAll();
         LanguageSelector.ItemsSource = options;
         GameLanguages.DefaultLanguages selected = previous is null
             ? options.FirstOrDefault(option => option.Value != GameLanguages.DefaultLanguages.Custom &&
-                !LocalizationEditor.GetLanguages(project).Any(language => GameLanguages.SameLanguage(language, option.ToString())))?.Value
+                !LocalizationEditor.GetLanguages(project).Any(language => GameLanguages.SameLanguage(language, option.ProjectName)))?.Value
                 ?? GameLanguages.DefaultLanguages.Custom
             : GameLanguages.ToDefaultLanguage(previous);
         LanguageSelector.SelectedItem = options.First(option => option.Value == selected);
@@ -39,7 +39,7 @@ public partial class LanguageNameDialog : Window
     private void Confirm_Click(object? sender, RoutedEventArgs e)
     {
         if (project is null || LanguageSelector.SelectedItem is not GameLanguageOption option) return;
-        string name = option.Value == GameLanguages.DefaultLanguages.Custom ? CustomLanguageInput.Text ?? string.Empty : option.ToString();
+        string name = option.Value == GameLanguages.DefaultLanguages.Custom ? CustomLanguageInput.Text ?? string.Empty : option.ProjectName;
         try { Close(LocalizationEditor.ValidateLanguageName(project, name, previous)); }
         catch (ArgumentException exception)
         {

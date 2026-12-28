@@ -41,7 +41,7 @@ public sealed class ProjectStore(string directory, string? legacyDirectory = nul
         string fileName = StringHelpers.FormatString(modName);
         if (string.IsNullOrWhiteSpace(fileName))
         {
-            throw new ArgumentException("The mod name must produce a valid project filename.", nameof(modName));
+            throw new ArgumentException(Tr("InvalidProjectFilename"), nameof(modName));
         }
 
         return Path.Combine(DirectoryPath, fileName + ".json");
@@ -62,7 +62,7 @@ public sealed class ProjectStore(string directory, string? legacyDirectory = nul
             ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
         if (pathChanged && File.Exists(newPath))
         {
-            throw new IOException($"A saved project already exists at '{newPath}'.");
+            throw new IOException(Tr("SavedProjectExists", newPath));
         }
 
         var original = (mod.Name, mod.Description, mod.Version, mod.DefaultLanguage, mod.CustomDefaultLanguage);
@@ -92,7 +92,7 @@ public sealed class ProjectStore(string directory, string? legacyDirectory = nul
     {
         ArgumentNullException.ThrowIfNull(mod);
         string json = JsonConvert.SerializeObject(mod, SerializerSettings);
-        return JsonConvert.DeserializeObject<Mod>(json) ?? throw new InvalidDataException("Unable to copy the project.");
+        return JsonConvert.DeserializeObject<Mod>(json) ?? throw new InvalidDataException(Tr("CopyProjectError"));
     }
 
     public Mod Load(string file, bool isExternalFile = false, bool persistMigration = true)
@@ -102,14 +102,14 @@ public sealed class ProjectStore(string directory, string? legacyDirectory = nul
         JObject document = JObject.Parse(json);
         if (document.GetValue(nameof(Mod.MusicAlbums), StringComparison.OrdinalIgnoreCase) is not JArray)
         {
-            throw new InvalidDataException($"'{source}' is missing the music albums collection of a Vic3ModManager project.");
+            throw new InvalidDataException(Tr("MissingAlbums", source));
         }
 
         string? iteration = (string?)document.GetValue(nameof(Mod.ModStructureIteration), StringComparison.OrdinalIgnoreCase);
         if (iteration is not (null or "1" or "2" or "3" or "4" or Mod.MOD_STUCTURE_ITERATION))
-            throw new InvalidDataException($"Unsupported project version '{iteration}'. Open this file with a compatible version of Vic3ModHelper. The original was left unchanged.");
+            throw new InvalidDataException(Tr("UnsupportedProjectVersion", iteration));
 
-        Mod mod = document.ToObject<Mod>() ?? throw new InvalidDataException($"Unable to read project '{source}'.");
+        Mod mod = document.ToObject<Mod>() ?? throw new InvalidDataException(Tr("ReadProjectError", source));
 
         if (mod.ModStructureIteration != Mod.MOD_STUCTURE_ITERATION)
         {
@@ -142,7 +142,7 @@ public sealed class ProjectStore(string directory, string? legacyDirectory = nul
     {
         if (Path.GetFileName(name) != name || name.Contains('\\'))
         {
-            throw new ArgumentException("Select a saved project by its filename.", nameof(name));
+            throw new ArgumentException(Tr("SelectSavedProject"), nameof(name));
         }
 
         string preferred = Path.Combine(DirectoryPath, name + ".json");

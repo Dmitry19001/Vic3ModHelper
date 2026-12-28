@@ -48,7 +48,7 @@ internal sealed class ParadoxScript
                 continue;
             }
 
-            if (current.Kind != TokenKind.Atom) throw Error("Expected a key or value.");
+            if (current.Kind != TokenKind.Atom) throw Error(Tr("ExpectedKey"));
             string atom = current.Text;
             Advance();
 
@@ -65,12 +65,12 @@ internal sealed class ParadoxScript
 
         if (nested)
         {
-            if (current.Kind != TokenKind.CloseBrace) throw Error("Unclosed block.");
+            if (current.Kind != TokenKind.CloseBrace) throw Error(Tr("UnclosedBlock"));
             Advance();
         }
         else if (current.Kind != TokenKind.End)
         {
-            throw Error("Unexpected closing brace.");
+            throw Error(Tr("UnexpectedBrace"));
         }
 
         return entries;
@@ -84,7 +84,7 @@ internal sealed class ParadoxScript
             return new ScriptBlock(ReadEntries(nested: true));
         }
 
-        if (current.Kind != TokenKind.Atom) throw Error("Expected a value after '='.");
+        if (current.Kind != TokenKind.Atom) throw Error(Tr("ExpectedValue"));
         var atom = new ScriptAtom(current.Text);
         Advance();
         return atom;
@@ -153,7 +153,7 @@ internal sealed class ParadoxScript
             }
         }
 
-        throw new InvalidDataException($"{path}:{tokenLine}: Unterminated quoted value.");
+        throw new InvalidDataException(Tr("MissingQuote", path, tokenLine));
     }
 
     private InvalidDataException Error(string message) => new($"{path}:{current.Line}: {message}");

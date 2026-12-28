@@ -57,7 +57,7 @@ public sealed class AudioAnalysis(FfmpegInstallation tools, string? cacheDirecto
         {
             var levels = await MeasureAsync(path, token).ConfigureAwait(false);
             if (digest != await AudioRenderCache.HashAsync(path, token).ConfigureAwait(false))
-                throw new IOException("Audio changed while measuring. Analyze again.");
+                throw new IOException(Tr("AudioChanged"));
             return levels;
         }, token);
         var original = await Levels(source, inputHash).ConfigureAwait(false);
@@ -76,12 +76,12 @@ public sealed class AudioAnalysis(FfmpegInstallation tools, string? cacheDirecto
                     List<string> args = [];
                     if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
                         args.Add(Assembly.GetEntryAssembly()!.Location);
-                    args.AddRange(["--fmod-measure", gameRoot, output]);
-                    string json = await FfmpegTools.RunAsync(executable, args, "FMOD analysis", token).ConfigureAwait(false);
+                    args.AddRange(["--fmod-measure", gameRoot, output, UiText.Language]);
+                    string json = await FfmpegTools.RunAsync(executable, args, Tr("FmodAnalysis"), token).ConfigureAwait(false);
                     var measurement = JsonSerializer.Deserialize<FmodMeasurement>(json);
                     if (measurement is null || measurement.LibraryHash != hash ||
                         outputHash != await AudioRenderCache.HashAsync(output, token).ConfigureAwait(false))
-                        throw new IOException("Game runtime or output changed during measurement.");
+                        throw new IOException(Tr("RuntimeChanged"));
                     return measurement;
                 }, token).ConfigureAwait(false);
             }
@@ -89,7 +89,7 @@ public sealed class AudioAnalysis(FfmpegInstallation tools, string? cacheDirecto
         }
         token.ThrowIfCancellationRequested();
         if (modified != File.GetLastWriteTimeUtc(source))
-            throw new IOException("The source changed during analysis. Analyze again.");
+            throw new IOException(Tr("SourceChanged"));
         return new(source, output, plan, original, result, decoder, error) { SourceHash = inputHash };
     }
 
@@ -102,7 +102,7 @@ public sealed class AudioAnalysis(FfmpegInstallation tools, string? cacheDirecto
             await FfmpegTools.RunAsync(tools.FfmpegPath,
                 ["-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-i", path, "-map", "0:a:0",
                     "-map_metadata", "-1", "-c:a", "pcm_s16le", "-f", "wav", "-n", wav],
-                "Preparing source audio", token).ConfigureAwait(false);
+                Tr("PrepareAudio"), token).ConfigureAwait(false);
             return wav;
         }
         catch { File.Delete(wav); throw; }
@@ -112,15 +112,15 @@ public sealed class AudioAnalysis(FfmpegInstallation tools, string? cacheDirecto
     {
         string meta = await FfmpegTools.RunAsync(tools.FfprobePath,
             ["-v", "error", "-protocol_whitelist", "file", "-select_streams", "a:0", "-show_entries",
-             "stream=codec_name,sample_rate,channels", "-of", "json", path], "Inspecting audio", token).ConfigureAwait(false);
+             "stream=codec_name,sample_rate,channels", "-of", "json", path], Tr("InspectAudio"), token).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(meta);
         var streams = doc.RootElement.GetProperty("streams");
-        if (streams.GetArrayLength() == 0) throw new InvalidDataException("This file has no audio stream.");
+        if (streams.GetArrayLength() == 0) throw new InvalidDataException(Tr("NoStream"));
         var stream = streams[0];
         string codec = stream.GetProperty("codec_name").GetString()!;
         int rate = int.Parse(stream.GetProperty("sample_rate").GetString()!, CultureInfo.InvariantCulture);
         int channels = stream.GetProperty("channels").GetInt32();
-        if (rate is < 1000 or > 768000 || channels is < 1 or > 64) throw new InvalidDataException("Unsupported audio layout.");
+        if (rate is < 1000 or > 768000 || channels is < 1 or > 64) throw new InvalidDataException(Tr("UnsupportedLayout"));
 
         // Reduce PCM to 50 ms windows while FFmpeg measures inter-sample peaks and gated loudness.
         long count = 0, peakIndex = 0, loudestIndex = 0;
@@ -139,7 +139,7 @@ public sealed class AudioAnalysis(FfmpegInstallation tools, string? cacheDirecto
                 for (int i = 0; i < samples.Length; i++)
                 {
                     float sample = Math.Abs(samples[i]);
-                    if (!float.IsFinite(sample)) throw new InvalidDataException("The decoder returned an invalid sample.");
+                    if (!float.IsFinite(sample)) throw new InvalidDataException(Tr("InvalidSample"));
                     if (sample > peak) { peak = sample; peakIndex = count + i; }
                     high = Math.Max(high, sample);
                     energy += sample * sample;
@@ -153,12 +153,12 @@ public sealed class AudioAnalysis(FfmpegInstallation tools, string? cacheDirecto
         string log = await FfmpegTools.RunAsync(tools.FfmpegPath,
             ["-hide_banner", "-nostats", "-nostdin", "-xerror", "-protocol_whitelist", "file", "-i", path, "-map", "0:a:0",
                 "-af", "ebur128=peak=true:framelog=verbose", "-c:a", "pcm_f32le", "-f", "f32le", "pipe:1"],
-            "Measuring loudness and true peak", token, ReadPcm).ConfigureAwait(false);
-        if (count == 0) throw new InvalidDataException("The audio stream is empty.");
+            Tr("MeasuringPeaks"), token, ReadPcm).ConfigureAwait(false);
+        if (count == 0) throw new InvalidDataException(Tr("EmptyStream"));
         double Measurement(string field)
         {
             var match = Regex.Match(log, @"(?m)^\s*" + field + @":\s*(-?inf|[-+0-9.]+)\s", RegexOptions.RightToLeft);
-            if (!match.Success) throw new InvalidDataException($"FFmpeg did not report {field}. Check the ebur128 filter.");
+            if (!match.Success) throw new InvalidDataException(Tr("MissingMeasurement", field));
             return match.Groups[1].Value == "-inf" ? double.NegativeInfinity :
                 double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
         }

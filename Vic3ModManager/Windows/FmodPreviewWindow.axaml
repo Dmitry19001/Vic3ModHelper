@@ -3,40 +3,40 @@
         xmlns:essentials="using:Vic3ModManager.Essentials"
         xmlns:local="using:Vic3ModManager.Windows"
         x:Class="Vic3ModManager.Windows.FmodPreviewWindow"
-        Title="Game audio preview" Width="700" Height="558" MinWidth="620" MinHeight="390"
+        Title="{DynamicResource Ui.GamePreview}" Width="700" Height="558" MinWidth="620" MinHeight="390"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <Grid Margin="20" RowDefinitions="Auto,*,Auto" RowSpacing="12">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <StackPanel>
-                <TextBlock x:Name="Heading" Classes="heading" TextTrimming="CharacterEllipsis" Text="Game audio preview" />
-                <TextBlock x:Name="RuntimeSummary" Classes="muted" FontSize="12" Text="Looking for Victoria 3…" />
+                <TextBlock x:Name="Heading" Classes="heading" TextTrimming="CharacterEllipsis" Text="{DynamicResource Ui.GamePreview}" />
+                <TextBlock x:Name="RuntimeSummary" Classes="muted" FontSize="12" Text="{DynamicResource Ui.LookingForGame}" />
             </StackPanel>
-            <ToggleButton Grid.Column="1" x:Name="ShowGame" Content="Game installation" VerticalAlignment="Center" IsChecked="True"/>
+            <ToggleButton Grid.Column="1" x:Name="ShowGame" Content="{DynamicResource Ui.GameInstallation}" VerticalAlignment="Center" IsChecked="True"/>
         </Grid>
         <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
             <Grid x:Name="ReviewSidebar" IsVisible="False" Width="286" Margin="0,0,18,0" RowDefinitions="Auto,*,Auto" RowSpacing="9">
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                     <TextBlock x:Name="TrackCount" Classes="section" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Content="Previous" Padding="9,6" Click="Previous_Click" />
-                    <Button Grid.Column="2" Content="Next" Padding="9,6" Click="Next_Click" />
+                    <Button Grid.Column="1" Content="{DynamicResource Ui.Previous}" Padding="9,6" Click="Previous_Click" />
+                    <Button Grid.Column="2" Content="{DynamicResource Ui.Next}" Padding="9,6" Click="Next_Click" />
                 </Grid>
                 <ListBox Grid.Row="1" x:Name="Queue" Background="#222426" SelectionChanged="Track_Changed"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
                 <StackPanel Grid.Row="2" Spacing="6">
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                        <Button x:Name="AnalyzeAlbum" Content="Analyze album" Click="Album_Click" HorizontalAlignment="Stretch" Padding="8,8"/>
-                        <Button Grid.Column="1" x:Name="AnalyzeAll" Content="Analyze all" Click="All_Click" HorizontalAlignment="Stretch" Padding="8,8"/>
+                        <Button x:Name="AnalyzeAlbum" Content="{DynamicResource Ui.AnalyzeAlbum}" Click="Album_Click" HorizontalAlignment="Stretch" Padding="8,8"/>
+                        <Button Grid.Column="1" x:Name="AnalyzeAll" Content="{DynamicResource Ui.AnalyzeAll}" Click="All_Click" HorizontalAlignment="Stretch" Padding="8,8"/>
                     </Grid>
-                    <CheckBox x:Name="ReplaceCustom" Content="Replace custom gains" />
-                    <CheckBox x:Name="AllowReencode" Content="Re-encode selected Vorbis files" />
-                    <Button x:Name="ApplyBatch" Content="Apply selected gains and verify" Click="BatchApply_Click" HorizontalAlignment="Stretch" Padding="7,8"/>
+                    <CheckBox x:Name="ReplaceCustom" Content="{DynamicResource Ui.ReplaceGains}" />
+                    <CheckBox x:Name="AllowReencode" Content="{DynamicResource Ui.ReencodeSelected}" />
+                    <Button x:Name="ApplyBatch" Content="{DynamicResource Ui.ApplySelectedGains}" Click="BatchApply_Click" HorizontalAlignment="Stretch" Padding="7,8"/>
                 </StackPanel>
             </Grid>
             <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="12" Margin="0,0,6,0">
                     <StackPanel Spacing="7" IsVisible="{Binding IsChecked, ElementName=ShowGame}">
                         <ComboBox x:Name="GameSelector" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                  PlaceholderText="Choose the game installation" SelectionChanged="GameSelection_Changed">
+                                  PlaceholderText="{DynamicResource Ui.ChooseGame}" SelectionChanged="GameSelection_Changed">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="essentials:VictoriaGameInstallation">
                                     <TextBlock Text="{Binding RootDirectory}" TextWrapping="Wrap" MaxWidth="530"/>
@@ -44,67 +44,67 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                         <WrapPanel>
-                            <Button Content="Find game" Click="FindGame_Click"/>
-                            <Button Content="Browse folder…" Margin="8,0,0,0" Click="BrowseGame_Click"/>
-                            <Button x:Name="ConnectButton" Content="Connect FMOD" Margin="8,0,0,0" Click="Connect_Click"/>
+                            <Button Content="{DynamicResource Ui.FindGame}" Click="FindGame_Click"/>
+                            <Button Content="{DynamicResource Ui.BrowseFolder}" Margin="8,0,0,0" Click="BrowseGame_Click"/>
+                            <Button x:Name="ConnectButton" Content="{DynamicResource Ui.ConnectFmod}" Margin="8,0,0,0" Click="Connect_Click"/>
                         </WrapPanel>
                         <TextBlock x:Name="GameStatus" Classes="muted" FontSize="12"/>
                     </StackPanel>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox x:Name="AudioFile" IsReadOnly="True" PlaceholderText="Choose audio or a rendered Ogg file"/>
-                        <Button Grid.Column="1" x:Name="ChooseAudio" Content="Choose audio…" Click="BrowseAudio_Click"/>
+                        <TextBox x:Name="AudioFile" IsReadOnly="True" PlaceholderText="{DynamicResource Ui.ChooseAudioHint}"/>
+                        <Button Grid.Column="1" x:Name="ChooseAudio" Content="{DynamicResource Ui.ChooseAudio}" Click="BrowseAudio_Click"/>
                     </Grid>
                     <StackPanel x:Name="TuningOptions" IsVisible="False" Spacing="8">
                         <TextBlock x:Name="OutputInfo" Classes="muted" FontSize="12" />
-                        <CheckBox x:Name="Reencode" Content="Re-encode this Vorbis track" IsCheckedChanged="Tuning_Changed"/>
+                        <CheckBox x:Name="Reencode" Content="{DynamicResource Ui.ReencodeTrack}" IsCheckedChanged="Tuning_Changed"/>
                         <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="14" x:Name="ConversionFields">
                             <StackPanel Spacing="4">
-                                <CheckBox x:Name="CustomQuality" Content="Custom quality" IsCheckedChanged="Tuning_Changed"/>
+                                <CheckBox x:Name="CustomQuality" Content="{DynamicResource Ui.CustomQuality}" IsCheckedChanged="Tuning_Changed"/>
                                 <NumericUpDown x:Name="Quality" FormatString="0.0" Increment="0.5" Minimum="-1" Maximum="10" ValueChanged="Tuning_Changed"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="4">
-                                <CheckBox x:Name="CustomGain" Content="Custom gain (dB)" IsCheckedChanged="Tuning_Changed"/>
+                                <CheckBox x:Name="CustomGain" Content="{DynamicResource Ui.CustomGain}" IsCheckedChanged="Tuning_Changed"/>
                                 <NumericUpDown x:Name="Gain" FormatString="0.0" Increment="0.5" Minimum="-12" Maximum="0" ValueChanged="Tuning_Changed"/>
                             </StackPanel>
-                            <Button Grid.Column="2" Content="Reset track" Click="Reset_Click" VerticalAlignment="Bottom"/>
+                            <Button Grid.Column="2" Content="{DynamicResource Ui.ResetTrack}" Click="Reset_Click" VerticalAlignment="Bottom"/>
                         </Grid>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Button x:Name="RenderButton" Classes="primary" Click="Render_Click" Content="Render and analyze"/>
+                            <Button x:Name="RenderButton" Classes="primary" Click="Render_Click" Content="{DynamicResource Ui.RenderAnalyze}"/>
                             <TextBlock Grid.Column="1" x:Name="Effective" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" x:Name="CancelWork" Content="Cancel" IsVisible="False" Click="CancelWork_Click"/>
+                            <Button Grid.Column="2" x:Name="CancelWork" Content="{DynamicResource Ui.Cancel}" IsVisible="False" Click="CancelWork_Click"/>
                         </Grid>
                         <TextBlock x:Name="ReviewStatus" Classes="muted" FontSize="13" />
                     </StackPanel>
                     <Border Classes="panel" Padding="14">
                         <StackPanel Spacing="6">
                             <Grid x:Name="CompareBar" IsVisible="False" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                                <Button x:Name="SourceButton" Click="Source_Click" Content="A   Source"/>
-                                <Button Grid.Column="1" x:Name="ResultButton" Click="Result_Click" Content="B   Output"/>
-                                <CheckBox Grid.Column="3" x:Name="Match" Content="Match loudness" IsCheckedChanged="Volume_Changed"/>
+                                <Button x:Name="SourceButton" Click="Source_Click" Content="{DynamicResource Ui.SourceA}"/>
+                                <Button Grid.Column="1" x:Name="ResultButton" Click="Result_Click" Content="{DynamicResource Ui.OutputB}"/>
+                                <CheckBox Grid.Column="3" x:Name="Match" Content="{DynamicResource Ui.MatchLoudness}" IsCheckedChanged="Volume_Changed"/>
                             </Grid>
                             <local:AudioWaveform x:Name="Wave" Height="72" IsVisible="False"/>
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                 <TextBlock x:Name="Elapsed" VerticalAlignment="Center" Text="00:00"/>
                                 <Slider Grid.Column="1" x:Name="Timeline" Minimum="0" Maximum="1" SmallChange="1000" LargeChange="5000"
-                                        AutomationProperties.Name="Playback position" IsEnabled="False"/>
+                                        AutomationProperties.Name="{DynamicResource Ui.PlaybackPosition}" IsEnabled="False"/>
                                 <TextBlock x:Name="TotalTime" Grid.Column="2" VerticalAlignment="Center" Text="00:00" Classes="muted"/>
                             </Grid>
                             <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,140,44" ColumnSpacing="7">
-                                <Button x:Name="PlayButton" Content="Play" Click="Play_Click" Classes="primary" IsEnabled="False"/>
-                                <Button Grid.Column="1" x:Name="PauseButton" Content="Pause" Click="Pause_Click" IsEnabled="False"/>
-                                <Button Grid.Column="2" x:Name="StopButton" Content="Stop" Click="Stop_Click" IsEnabled="False"/>
-                                <Button Grid.Column="4" x:Name="Mute" Content="Mute" Click="Mute_Click" Padding="10,8"/>
+                                <Button x:Name="PlayButton" Content="{DynamicResource Ui.Play}" Click="Play_Click" Classes="primary" IsEnabled="False"/>
+                                <Button Grid.Column="1" x:Name="PauseButton" Content="{DynamicResource Ui.Pause}" Click="Pause_Click" IsEnabled="False"/>
+                                <Button Grid.Column="2" x:Name="StopButton" Content="{DynamicResource Ui.Stop}" Click="Stop_Click" IsEnabled="False"/>
+                                <Button Grid.Column="4" x:Name="Mute" Content="{DynamicResource Ui.Mute}" Click="Mute_Click" Padding="10,8"/>
                                 <Slider Grid.Column="5" x:Name="VolumeInput" Minimum="0" Maximum="100" Value="25" SmallChange="1"
-                                        LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Monitor volume"/>
+                                        LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{DynamicResource Ui.Volume}"/>
                                 <TextBlock Grid.Column="6" x:Name="VolumeLabel" Text="25%" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                             </Grid>
-                            <TextBlock x:Name="PlaybackStatus" Classes="muted" FontSize="12" Text="Choose an audio file."/>
+                            <TextBlock x:Name="PlaybackStatus" Classes="muted" FontSize="12" Text="{DynamicResource Ui.ChooseAudioFile}"/>
                             <WrapPanel x:Name="LoopPanel" IsVisible="False">
-                                <CheckBox x:Name="Loop" Content="Loop" Margin="0,0,10,0"/>
-                                <Button x:Name="LoopStart" Content="Set start" Click="SetStart_Click" Padding="8,5"/>
-                                <Button x:Name="LoopEnd" Content="Set end" Margin="6,0" Click="SetEnd_Click" Padding="8,5"/>
-                                <Button Content="Loudest" Click="Loudest_Click" Padding="8,5"/>
-                                <Button Content="Peak" Click="Peak_Click" Padding="8,5" Margin="6,0"/>
+                                <CheckBox x:Name="Loop" Content="{DynamicResource Ui.Loop}" Margin="0,0,10,0"/>
+                                <Button x:Name="LoopStart" Content="{DynamicResource Ui.SetStart}" Click="SetStart_Click" Padding="8,5"/>
+                                <Button x:Name="LoopEnd" Content="{DynamicResource Ui.SetEnd}" Margin="6,0" Click="SetEnd_Click" Padding="8,5"/>
+                                <Button Content="{DynamicResource Ui.Loudest}" Click="Loudest_Click" Padding="8,5"/>
+                                <Button Content="{DynamicResource Ui.Peak}" Click="Peak_Click" Padding="8,5" Margin="6,0"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -118,8 +118,8 @@
             </ScrollViewer>
         </Grid>
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBlock x:Name="Footnote" Classes="muted" Text="Volume only affects preview playback." VerticalAlignment="Center" FontSize="12"/>
-            <Button Grid.Column="1" Content="Close" Click="Close_Click" />
+            <TextBlock x:Name="Footnote" Classes="muted" Text="{DynamicResource Ui.VolumeHint}" VerticalAlignment="Center" FontSize="12"/>
+            <Button Grid.Column="1" Content="{DynamicResource Ui.Close}" Click="Close_Click" />
         </Grid>
         <TextBlock Grid.Row="2" x:Name="ErrorStatus" Background="#292B2D" TextWrapping="Wrap" Foreground="#EFB792" IsVisible="False"
                    Margin="0,0,90,0" MaxHeight="64" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>

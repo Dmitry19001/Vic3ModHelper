@@ -5,22 +5,22 @@ public static class ExportDestination
     public static string GetDirectory(string parentDirectory, string projectName)
     {
         if (string.IsNullOrWhiteSpace(parentDirectory) || !Path.IsPathFullyQualified(parentDirectory.Trim()))
-            throw new ArgumentException("Choose an absolute path to the Victoria 3 mod directory.");
+            throw new ArgumentException(Tr("AbsoluteModPath"));
         string name = StringHelpers.FormatString(projectName);
-        if (string.IsNullOrWhiteSpace(name)) throw new InvalidDataException("The mod name is empty or invalid.");
+        if (string.IsNullOrWhiteSpace(name)) throw new InvalidDataException(Tr("EmptyModName"));
         return Path.Combine(Path.GetFullPath(parentDirectory.Trim()), MusicProjectEntries.PortableFileStem(name));
     }
 
     public static void Validate(Mod mod, string destinationDirectory, bool replaceExisting)
     {
         string destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destinationDirectory));
-        if (Path.GetDirectoryName(destination) is null) throw new IOException("Choose a mod subdirectory, not the root of a drive.");
-        if (File.Exists(destination)) throw new IOException($"A file already occupies the export path '{destination}'.");
+        if (Path.GetDirectoryName(destination) is null) throw new IOException(Tr("DriveRoot"));
+        if (File.Exists(destination)) throw new IOException(Tr("ExportPathTaken", destination));
         if (Directory.Exists(destination))
         {
             if ((File.GetAttributes(destination) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException($"The export destination is a symbolic link or junction: '{destination}'.");
-            if (!replaceExisting) throw new IOException($"Export destination already exists: '{destination}'. Choose a new mod directory or confirm replacement.");
+                throw new IOException(Tr("ExportLink", destination));
+            if (!replaceExisting) throw new IOException(Tr("ExportExists", destination));
         }
 
         string physicalDestination = ResolveLinks(destination);
@@ -30,7 +30,7 @@ public static class ExportDestination
             string physicalSource = ResolveLinks(source);
             if (IsWithin(source, destination) || IsWithin(destination, source) ||
                 IsWithin(physicalSource, physicalDestination) || IsWithin(physicalDestination, physicalSource))
-                throw new IOException("The destination overlaps the original mod folder. Export to a separate local mod directory.");
+                throw new IOException(Tr("OverlapsOriginal"));
         }
 
         IEnumerable<string?> sources = MusicProjectEntries.Tracks(mod).Select(track => track.Song.OriginalPath)
@@ -42,7 +42,7 @@ public static class ExportDestination
             if (string.IsNullOrWhiteSpace(source)) continue;
             string fullSource = Path.GetFullPath(source);
             if (IsWithin(fullSource, destination) || IsWithin(ResolveLinks(fullSource), physicalDestination))
-                throw new IOException($"The destination contains project source media: '{fullSource}'. Choose a separate folder.");
+                throw new IOException(Tr("OverlapsMedia", fullSource));
         }
     }
 
@@ -88,7 +88,7 @@ public static class ExportDestination
             try { Directory.Move(backup, destination); }
             catch (Exception restoreError)
             {
-                throw new IOException($"Export could not be published. The previous directory is preserved at '{backup}'. {restoreError.Message}", publishError);
+                throw new IOException(Tr("PublishError", backup, restoreError.Message), publishError);
             }
             throw;
         }

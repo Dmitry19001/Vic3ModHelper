@@ -36,14 +36,14 @@ internal sealed class ModLocalization
             Match entry = Entry.Match(line);
             if (values is null || !entry.Success)
             {
-                throw new InvalidDataException($"{path}:{lineNumber}: Invalid localization entry.");
+                throw new InvalidDataException(Tr("InvalidEntry", path, lineNumber));
             }
 
             string key = entry.Groups[1].Value;
             string translation = ParadoxText.Unescape(entry.Groups[2].Value);
             if (values.TryGetValue(key, out string? previous) && previous != translation)
             {
-                throw new InvalidDataException($"{path}:{lineNumber}: Conflicting translation for '{key}' in {language}.");
+                throw new InvalidDataException(Tr("ConflictingEntry", path, lineNumber, key, language));
             }
 
             values[key] = translation;

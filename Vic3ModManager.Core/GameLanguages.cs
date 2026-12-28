@@ -6,7 +6,7 @@ namespace Vic3ModManager
     // English: "l_english" etc.
     public static class GameLanguages
     {
-        // Here are all the languages that are supported by the game.
+        // Game language IDs plus a Finnish preset for mods that define l_finnish.
         // l_english: "English"
         // l_braz_por: "Português do Brasil"
         // l_french: "Français"
@@ -31,7 +31,8 @@ namespace Vic3ModManager
             Japanese,
             SimplifiedChinese,
             Korean,
-            Turkish
+            Turkish,
+            Finnish // Append only. Existing projects store numeric language values.
         }
 
         private static readonly Dictionary<string, DefaultLanguages> Aliases = BuildAliases();
@@ -62,6 +63,7 @@ namespace Vic3ModManager
                 DefaultLanguages.SimplifiedChinese => "l_simp_chinese",
                 DefaultLanguages.Korean => "l_korean",
                 DefaultLanguages.Turkish => "l_turkish",
+                DefaultLanguages.Finnish => "l_finnish",
                 _ => null,
             };
         }
@@ -102,8 +104,7 @@ namespace Vic3ModManager
                 : languageId;
         }
 
-        // Simple method to convert the enum to a string.
-        // When app localization is implemented, this will be redone.
+        // Canonical project names are independent of the interface language.
         public static string ToString(this DefaultLanguages language)
         {
             return language switch
@@ -120,6 +121,7 @@ namespace Vic3ModManager
                 DefaultLanguages.SimplifiedChinese => "Simplified Chinese",
                 DefaultLanguages.Korean => "Korean",
                 DefaultLanguages.Turkish => "Turkish",
+                DefaultLanguages.Finnish => "Finnish",
                 _ => language.ToString(),// Return the enum name for unknown values
             };
         }

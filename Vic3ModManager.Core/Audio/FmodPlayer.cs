@@ -19,14 +19,14 @@ internal sealed class FmodPlayer : IDisposable
         try
         {
             foreach (string name in new[] { "FMOD_System_Create", "FMOD_System_GetVersion", "FMOD_System_Init", "FMOD_System_Update", "FMOD_System_CreateStream", "FMOD_System_PlaySound", "FMOD_System_Release", "FMOD_Sound_GetLength", "FMOD_Sound_Release", "FMOD_Channel_SetPaused", "FMOD_Channel_IsPlaying", "FMOD_Channel_SetPosition", "FMOD_Channel_GetPosition", "FMOD_Channel_SetVolume", "FMOD_Channel_Stop" })
-                if (!NativeLibrary.TryGetExport(library, name, out _)) throw new MissingMethodException($"The game FMOD library is missing {name}.");
-            Check(Get<CreateSystem>("FMOD_System_Create")(out system, 0x00020200), "Initialize FMOD 2.02 API");
-            Check(Get<GetUInt>("FMOD_System_GetVersion")(system, out uint version), "Read FMOD version");
+                if (!NativeLibrary.TryGetExport(library, name, out _)) throw new MissingMethodException(Tr("MissingFmodFunction", name));
+            Check(Get<CreateSystem>("FMOD_System_Create")(out system, 0x00020200), "InitializeFmod");
+            Check(Get<GetUInt>("FMOD_System_GetVersion")(system, out uint version), "ReadFmodVersion");
             Version = $"{version >> 16:X}.{(version >> 8) & 0xff:X2}.{version & 0xff:X2}";
             if ((version >> 8) != 0x0202)
-                throw new NotSupportedException($"The game uses FMOD {Version}. This preview host supports the FMOD 2.02 API.");
-            if (offline) Check(Get<SetInt>("FMOD_System_SetOutput")(system, 2), "Select silent FMOD output");
-            Check(Get<InitSystem>("FMOD_System_Init")(system, 32, 0, IntPtr.Zero), "Open audio device");
+                throw new NotSupportedException(Tr("FmodVersion", Version));
+            if (offline) Check(Get<SetInt>("FMOD_System_SetOutput")(system, 2), "SilentFmod");
+            Check(Get<InitSystem>("FMOD_System_Init")(system, 32, 0, IntPtr.Zero), "OpenAudioDevice");
         }
         catch
         {
@@ -40,11 +40,11 @@ internal sealed class FmodPlayer : IDisposable
         string path = Path.GetFullPath(source);
         ReleaseSound();
         loopStart = loopEnd = 0;
-        if (!File.Exists(path)) throw new FileNotFoundException("The audio file was not found.", path);
+        if (!File.Exists(path)) throw new FileNotFoundException(Tr("AudioNotFound"), path);
         int result = Get<CreateStream>("FMOD_System_CreateStream")(system, path, 0x8, IntPtr.Zero, out sound);
         if (result != 0)
-            throw new IOException($"FMOD could not open this audio stream (result {result}). Try an exported Ogg Vorbis file.");
-        Check(Get<GetTime>("FMOD_Sound_GetLength")(sound, out length, 1), "Read audio duration");
+            throw new IOException(Tr("FmodStreamError", result));
+        Check(Get<GetTime>("FMOD_Sound_GetLength")(sound, out length, 1), "ReadDuration");
         position = 0;
     }
 
@@ -52,7 +52,7 @@ internal sealed class FmodPlayer : IDisposable
     {
         EnsureSound();
         EnsureChannel();
-        Check(Get<SetInt>("FMOD_Channel_SetPaused")(channel, 0), "Play audio");
+        Check(Get<SetInt>("FMOD_Channel_SetPaused")(channel, 0), "PlayAudio");
         paused = false;
     }
 
@@ -73,9 +73,9 @@ internal sealed class FmodPlayer : IDisposable
     // FMOD_OPENONLY permits raw decoder reads without routing the track to a speaker.
     public FmodMeasurement Measure(string path, string identity)
     {
-        Check(Get<CreateStream>("FMOD_System_CreateSound")(system, Path.GetFullPath(path), 0x2000, IntPtr.Zero, out sound), "Open Vorbis for analysis");
-        Check(Get<GetFormat>("FMOD_Sound_GetFormat")(sound, out _, out int format, out int channels, out int bits), "Read PCM format");
-        if (format != 2 || bits != 16 || channels <= 0) throw new InvalidDataException("Expected 16-bit FMOD Vorbis output.");
+        Check(Get<CreateStream>("FMOD_System_CreateSound")(system, Path.GetFullPath(path), 0x2000, IntPtr.Zero, out sound), "OpenVorbis");
+        Check(Get<GetFormat>("FMOD_Sound_GetFormat")(sound, out _, out int format, out int channels, out int bits), "ReadPcm");
+        if (format != 2 || bits != 16 || channels <= 0) throw new InvalidDataException(Tr("ExpectedPcm"));
         long samples = 0, fullScale = 0;
         var buffer = new short[8192 * channels];
         var clippedFrames = new List<long>();
@@ -83,7 +83,7 @@ internal sealed class FmodPlayer : IDisposable
         while (true)
         {
             int result = read(sound, buffer, (uint)buffer.Length * 2, out uint bytes);
-            if (result != 16) Check(result, "Decode FMOD samples"); // FMOD_ERR_FILE_EOF can include a partial buffer.
+            if (result != 16) Check(result, "DecodeSamples"); // FMOD_ERR_FILE_EOF can include a partial buffer.
             for (int i = 0; i < bytes / 2; i++)
             {
                 if (buffer[i] is not (short.MinValue or short.MaxValue)) continue;
@@ -94,14 +94,14 @@ internal sealed class FmodPlayer : IDisposable
             samples += bytes / 2;
             if (result == 16 || bytes == 0) break;
         }
-        if (samples == 0) throw new InvalidDataException("FMOD decoded no audio.");
+        if (samples == 0) throw new InvalidDataException(Tr("NoDecodedAudio"));
         return new(Version, identity, samples, fullScale, clippedFrames.ToArray());
     }
 
     public void Pause()
     {
         if (channel == IntPtr.Zero) return;
-        Check(Get<SetInt>("FMOD_Channel_SetPaused")(channel, 1), "Pause audio");
+        Check(Get<SetInt>("FMOD_Channel_SetPaused")(channel, 1), "PauseAudio");
         paused = true;
     }
 
@@ -111,7 +111,7 @@ internal sealed class FmodPlayer : IDisposable
         EnsureChannel();
         position = loopEnd > loopStart && milliseconds >= loopEnd ? loopStart :
             Math.Min(milliseconds, length == 0 ? 0 : length - 1);
-        Check(Get<SetTime>("FMOD_Channel_SetPosition")(channel, position, 1), "Seek audio");
+        Check(Get<SetTime>("FMOD_Channel_SetPosition")(channel, position, 1), "SeekAudio");
     }
 
     // The host accepts an exclusive end in milliseconds. Let FMOD repeat the stream
@@ -131,16 +131,16 @@ internal sealed class FmodPlayer : IDisposable
     private void ApplyLoop()
     {
         bool enabled = loopEnd > loopStart;
-        Check(Get<SetInt>("FMOD_Channel_SetMode")(channel, enabled ? 2 : 1), "Set channel loop mode");
+        Check(Get<SetInt>("FMOD_Channel_SetMode")(channel, enabled ? 2 : 1), "LoopMode");
         if (!enabled) return;
-        Check(Get<SetLoopPoints>("FMOD_Channel_SetLoopPoints")(channel, loopStart, 1, loopEnd - 1, 1), "Set loop points");
-        Check(Get<SetInt>("FMOD_Channel_SetLoopCount")(channel, -1), "Repeat audio");
+        Check(Get<SetLoopPoints>("FMOD_Channel_SetLoopPoints")(channel, loopStart, 1, loopEnd - 1, 1), "LoopPoints");
+        Check(Get<SetInt>("FMOD_Channel_SetLoopCount")(channel, -1), "RepeatAudio");
     }
 
     public void SetVolume(float value)
     {
         volume = Math.Clamp(value, 0f, 1f);
-        if (channel != IntPtr.Zero) Check(Get<SetFloat>("FMOD_Channel_SetVolume")(channel, volume), "Set preview volume");
+        if (channel != IntPtr.Zero) Check(Get<SetFloat>("FMOD_Channel_SetVolume")(channel, volume), "SetVolume");
     }
 
     public void Stop()
@@ -153,7 +153,7 @@ internal sealed class FmodPlayer : IDisposable
 
     public void Update()
     {
-        Check(Get<HandleCall>("FMOD_System_Update")(system), "Update audio device");
+        Check(Get<HandleCall>("FMOD_System_Update")(system), "UpdateDevice");
         if (channel == IntPtr.Zero) return;
         if (Get<GetInt>("FMOD_Channel_IsPlaying")(channel, out int playing) != 0 || playing == 0)
         {
@@ -168,13 +168,13 @@ internal sealed class FmodPlayer : IDisposable
 
     private void EnsureSound()
     {
-        if (sound == IntPtr.Zero) throw new InvalidOperationException("Choose an audio file first.");
+        if (sound == IntPtr.Zero) throw new InvalidOperationException(Tr("ChooseAudioFirst"));
     }
 
     private void EnsureChannel()
     {
         if (channel != IntPtr.Zero) return;
-        Check(Get<PlaySound>("FMOD_System_PlaySound")(system, sound, IntPtr.Zero, 1, out channel), "Start audio stream");
+        Check(Get<PlaySound>("FMOD_System_PlaySound")(system, sound, IntPtr.Zero, 1, out channel), "StartAudio");
         paused = true;
         SetVolume(volume);
         if (loopEnd > loopStart) ApplyLoop();
@@ -206,10 +206,10 @@ internal sealed class FmodPlayer : IDisposable
         return (T)function;
     }
 
-    private static void Check(int result, string operation)
+    private static void Check(int result, string operationKey)
     {
-        if (result != 0) throw new IOException($"{operation} failed (FMOD result {result})." +
-            (result == 20 ? " The installed FMOD API version is incompatible with this preview host." : string.Empty));
+        if (result != 0) throw new IOException(Tr("FmodOperationError", Tr(operationKey), result) +
+            (result == 20 ? Tr("IncompatibleApi") : string.Empty));
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateSystem(out IntPtr system, uint headerVersion);

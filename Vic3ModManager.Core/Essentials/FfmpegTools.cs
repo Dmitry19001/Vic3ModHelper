@@ -64,7 +64,7 @@ public static class FfmpegTools
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
-                    throw new IOException("Timed out checking FFmpeg and ffprobe.");
+                    throw new IOException(Tr("FfmpegTimeout"));
                 }
                 return installation;
             }
@@ -75,23 +75,23 @@ public static class FfmpegTools
         }
 
         string message = configured
-            ? $"No usable FFmpeg installation was found in '{configuredDirectory}'."
-            : "No usable FFmpeg installation was found beside the application, in its ffmpeg folders, or on PATH.";
+            ? Tr("FfmpegNotFoundAt", configuredDirectory)
+            : Tr("FfmpegNotFound");
         if (failures.Count > 0) message += "\n" + string.Join("\n", failures);
-        throw new InvalidOperationException(message + " Install FFmpeg with libvorbis and ffprobe, or select its binary directory in Settings.");
+        throw new InvalidOperationException(message + Tr("InstallFfmpeg"));
     }
 
     private static async Task CheckAsync(FfmpegInstallation installation, CancellationToken cancellationToken)
     {
         string encoders = await RunAsync(installation.FfmpegPath, ["-hide_banner", "-encoders"],
-            "Checking FFmpeg encoders", cancellationToken).ConfigureAwait(false);
+            Tr("CheckingEncoders"), cancellationToken).ConfigureAwait(false);
         bool hasVorbis = encoders.Split('\n').Any(line =>
         {
             string[] columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             return columns.Length >= 2 && columns[0].StartsWith('A') && columns[1] == "libvorbis";
         });
-        if (!hasVorbis) throw new InvalidOperationException("FFmpeg does not provide the libvorbis audio encoder.");
-        await RunAsync(installation.FfprobePath, ["-version"], "Checking ffprobe", cancellationToken).ConfigureAwait(false);
+        if (!hasVorbis) throw new InvalidOperationException(Tr("NoVorbisEncoder"));
+        await RunAsync(installation.FfprobePath, ["-version"], Tr("CheckingProbe"), cancellationToken).ConfigureAwait(false);
     }
 
     internal static async Task<string> RunAsync(string executable, IEnumerable<string> arguments, string operation,
@@ -109,11 +109,11 @@ public static class FfmpegTools
         using var process = new Process { StartInfo = startInfo };
         try
         {
-            if (!process.Start()) throw new IOException($"Could not start '{executable}'.");
+            if (!process.Start()) throw new IOException(Tr("StartFailed", executable));
         }
         catch (Win32Exception exception)
         {
-            throw new IOException($"Could not run '{executable}': {exception.Message}", exception);
+            throw new IOException(Tr("RunFailed", executable, exception.Message), exception);
         }
 
         Task<string>? standardOutput = readBinary is null ? process.StandardOutput.ReadToEndAsync() : null;
@@ -140,7 +140,7 @@ public static class FfmpegTools
         if (process.ExitCode != 0)
         {
             string details = string.IsNullOrWhiteSpace(error) ? output.Trim() : error.Trim();
-            throw new IOException($"{operation} failed (exit code {process.ExitCode}).\n{details}");
+            throw new IOException(Tr("ProcessFailed", operation, process.ExitCode, details));
         }
         return readBinary is null ? output : error;
     }

@@ -8,10 +8,16 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args.Length == 3 && args[0] == "--fmod-measure")
+        if (args.Length is 3 or 4 && args[0] == "--fmod-measure")
+        {
+            if (args.Length == 4) UiText.SetLanguage(args[3]);
             return FmodHost.MeasureAsync(args[1], args[2]).GetAwaiter().GetResult();
-        if (args.Length == 2 && args[0] == "--fmod-host")
+        }
+        if (args.Length is 2 or 3 && args[0] == "--fmod-host")
+        {
+            if (args.Length == 3) UiText.SetLanguage(args[2]);
             return FmodHost.RunAsync(args[1]).GetAwaiter().GetResult();
+        }
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

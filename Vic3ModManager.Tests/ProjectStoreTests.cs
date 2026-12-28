@@ -81,7 +81,7 @@ public sealed class ProjectStoreTests
         Assert.False(config.AskForConversionConfirm);
         Assert.False(config.AutoSaveIsEnabled);
         Assert.Equal(GameLanguages.DefaultLanguages.Russian, config.ModDefaultLanguage);
-        Assert.Equal("0.2", config.ConfigVersion);
+        Assert.Equal("0.3", config.ConfigVersion);
         Assert.Equal(oldConfig, File.ReadAllText(legacy));
         Assert.False(AppConfig.Load(current).AutoSaveIsEnabled);
         Assert.Equal(string.Empty, config.FfmpegDirectory);

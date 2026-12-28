@@ -28,7 +28,7 @@ public sealed class ModImporter
 
         if (tracks.Count == 0 && albums.Count == 0)
         {
-            throw new InvalidDataException($"No music definitions or categories were found in '{root}'.");
+            throw new InvalidDataException(Tr("NoMusic", root));
         }
 
         AddUnassignedTracks(albums, tracks, localization, entries, defaultLanguage, warnings);
@@ -85,7 +85,7 @@ public sealed class ModImporter
         {
             if (!title.Translations.Any(translation => translation.Language == language))
             {
-                warnings.Add($"Localization key '{key}' is missing in {language}.");
+                warnings.Add(Tr("KeyMissingInLanguage", key, language));
             }
         }
 
@@ -114,7 +114,7 @@ public sealed class ModImporter
                     definition.GetAtom("music") is not { } musicPath) continue;
 
                 containsTracks = true;
-                if (tracks.ContainsKey(id)) throw new InvalidDataException($"Duplicate music definition '{id}' in '{path}'.");
+                if (tracks.ContainsKey(id)) throw new InvalidDataException(Tr("DuplicateDefinition", id, path));
 
                 string relative = ParseMusicPath(musicPath);
                 string source = ModRelativePath.Resolve(root, relative);
@@ -147,7 +147,7 @@ public sealed class ModImporter
         void Keep(ScriptEntry entry, string? owner)
         {
             extensions.Add(new(category, owner, owner is null ? after : null, entry.Raw));
-            warnings.Add($"{path}: preserved unedited script entry '{entry.Key ?? "(anonymous)"}' in {owner ?? "file scope"}.");
+            warnings.Add(Tr("ScriptPreserved", path, entry.Key ?? Tr("Anonymous"), owner ?? Tr("FileScope")));
         }
         foreach (var entry in script.Entries)
         {
@@ -164,7 +164,7 @@ public sealed class ModImporter
                     : field.Key is "music" or "name" or "pause_factor" or "can_be_interrupted" or "trigger_prio_override" or "mood";
                 if (!managed) { Keep(field, id); continue; }
                 if (!seen.Add(field.Key!) || (field.Key == "tracks" ? field.Value is not ScriptBlock : field.Value is not ScriptAtom))
-                    throw new InvalidDataException($"{path}: duplicate or unsupported '{field.Key}' in '{id}'.");
+                    throw new InvalidDataException(Tr("UnsupportedField", path, field.Key, id));
             }
         }
     }
@@ -175,7 +175,7 @@ public sealed class ModImporter
         relative = ModRelativePath.Normalize(relative);
         if (!relative.StartsWith("music/", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException($"Music definition refers to a file outside the music directory: '{path}'.");
+            throw new InvalidDataException(Tr("OutsideMusic", path));
         }
 
         return relative;
@@ -185,7 +185,7 @@ public sealed class ModImporter
     {
         if (!File.Exists(path))
         {
-            warnings.Add($"Missing audio file '{path}'.");
+            warnings.Add(Tr("MissingAudio", path));
             return 0;
         }
 
@@ -196,7 +196,7 @@ public sealed class ModImporter
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
             TagLib.CorruptFileException or TagLib.UnsupportedFormatException or ArgumentException or KeyNotFoundException or NotSupportedException or InvalidOperationException or System.Text.Json.JsonException)
         {
-            warnings.Add($"Could not read the duration of '{path}': {exception.Message}");
+            warnings.Add(Tr("DurationError", path, exception.Message));
             return 0;
         }
     }
@@ -206,7 +206,7 @@ public sealed class ModImporter
         string? value = definition.GetAtom(field);
         if (value is null) return fallback;
         if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int result)) return result;
-        throw new InvalidDataException($"Invalid integer value '{value}' for music property '{field}'.");
+        throw new InvalidDataException(Tr("IntegerError", value, field));
     }
 
     private static bool ReadBoolean(ScriptBlock definition, string field, bool fallback)
@@ -215,7 +215,7 @@ public sealed class ModImporter
         if (value is null) return fallback;
         if (value.Equals("yes", StringComparison.OrdinalIgnoreCase)) return true;
         if (value.Equals("no", StringComparison.OrdinalIgnoreCase)) return false;
-        throw new InvalidDataException($"Invalid boolean value '{value}' for music property '{field}'.");
+        throw new InvalidDataException(Tr("BooleanError", value, field));
     }
 
     private static List<MusicAlbum> ReadAlbums(string root, Dictionary<string, Song> tracks, ModLocalization localization,
@@ -232,15 +232,15 @@ public sealed class ModImporter
             {
                 if (entry.Key != "category" || entry.Value is not ScriptBlock category) continue;
                 containsCategories = true;
-                string id = category.GetAtom("id") ?? throw new InvalidDataException($"A music category in '{path}' has no ID.");
-                if (!albumIds.Add(id)) throw new InvalidDataException($"Duplicate music category '{id}'.");
+                string id = category.GetAtom("id") ?? throw new InvalidDataException(Tr("MissingCategoryId", path));
+                if (!albumIds.Add(id)) throw new InvalidDataException(Tr("DuplicateCategory", id));
 
                 string titleKey = category.GetAtom("name") ?? id;
                 var album = new MusicAlbum(id, ResolveTitle(titleKey, localization, entries, defaultLanguage, warnings));
                 ScriptValue? trackValue = category.Get("tracks");
                 if (trackValue is not null && trackValue is not ScriptBlock)
                 {
-                    throw new InvalidDataException($"Category '{id}' has an invalid track list.");
+                    throw new InvalidDataException(Tr("InvalidTrackList", id));
                 }
                 if (trackValue is ScriptBlock trackList)
                 {
@@ -248,12 +248,12 @@ public sealed class ModImporter
                     {
                         if (reference.Key is not null || reference.Value is not ScriptAtom trackId)
                         {
-                            throw new InvalidDataException($"Invalid track reference in category '{id}'.");
+                            throw new InvalidDataException(Tr("InvalidReference", id));
                         }
 
                         if (!tracks.TryGetValue(trackId.Text, out Song? song))
                         {
-                            throw new InvalidDataException($"Category '{id}' references undefined track '{trackId.Text}'.");
+                            throw new InvalidDataException(Tr("UndefinedTrack", id, trackId.Text));
                         }
 
                         album.AddSong(song);
@@ -289,7 +289,7 @@ public sealed class ModImporter
         int suffix = 2;
         while (albums.Any(album => album.Id == id) || entries.ContainsKey(id)) id = $"Uncategorized_{suffix++}";
         albums.Add(new MusicAlbum(id, ResolveTitle(id, localization, entries, defaultLanguage, warnings), unassigned));
-        warnings.Add($"{unassigned.Length} music definition(s) had no category and were imported into '{id}'.");
+        warnings.Add(Tr("UnassignedTracks", unassigned.Length, id));
     }
 
     private static string[] FindFiles(string directory, string extension, bool recursive = false)
