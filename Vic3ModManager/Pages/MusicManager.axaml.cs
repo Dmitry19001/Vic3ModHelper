@@ -11,16 +11,21 @@ namespace Vic3ModManager;
 
 public partial class MusicManager : UserControl
 {
-    private sealed record AlbumRow(MusicAlbum Album, string Title, string TrackCount, Bitmap? Cover, string CoverHint)
+    private sealed record AlbumRow(MusicAlbum Album, string Title, string TrackCount, Lazy<ImagePreview?> Preview, Func<string> Hint)
     {
+        public Bitmap? Cover => Preview.Value?.Image;
+        public string CoverHint => Hint();
         public bool HasCover => Cover is not null;
     }
     private sealed record TrackRow(int Index, Song Song, string Title, string Duration, string Format, string Details);
 
-    private static readonly FilePickerFileType AudioFiles = new("OGG and MP3 audio")
+    private static readonly FilePickerFileType AudioFiles = new("Audio and video files")
     {
-        Patterns = ["*.ogg", "*.OGG", "*.mp3", "*.MP3"],
-        MimeTypes = ["audio/ogg", "audio/mpeg"]
+        Patterns = new[] { "ogg", "oga", "opus", "mp3", "flac", "wav", "wave", "m4a", "aac", "alac", "aiff", "aif", "aifc",
+            "wma", "ape", "wv", "mpc", "tta", "tak", "ac3", "eac3", "dts", "amr", "caf", "au", "dsf", "dff",
+            "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "asf", "flv", "mpg", "mpeg", "ts", "mts", "m2ts", "3gp", "3g2", "mxf", "vob", "ogv" }
+            .SelectMany(extension => new[] { $"*.{extension}", $"*.{extension.ToUpperInvariant()}" }).ToArray(),
+        MimeTypes = ["audio/*", "video/*"]
     };
 
     private static readonly FilePickerFileType CoverFiles = new("Album cover images")
@@ -29,9 +34,10 @@ public partial class MusicManager : UserControl
         MimeTypes = ["image/png", "image/jpeg", "image/vnd-ms.dds"]
     };
 
-    private Dictionary<string, AlbumCoverPreview> coverPreviews = new(StringComparer.Ordinal);
+    private Dictionary<string, ImagePreview> coverPreviews = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> coverErrors = new(StringComparer.Ordinal);
     private readonly MainWindow owner = null!;
+    private readonly AppConfig config = null!;
     private Mod? project;
     private bool refreshing = true;
     internal MusicAlbum? SelectedAlbum { get; private set; }
@@ -42,9 +48,10 @@ public partial class MusicManager : UserControl
 
     public MusicManager() => InitializeComponent();
 
-    public MusicManager(MainWindow owner) : this()
+    public MusicManager(MainWindow owner, AppConfig config) : this()
     {
         this.owner = owner;
+        this.config = config;
         LoadProject(null);
     }
 
@@ -82,19 +89,23 @@ public partial class MusicManager : UserControl
         UpdateTitleDraft();
     }
 
-    private void PresentAlbums(MusicAlbum? selected, int? trackIndex = null, AlbumCoverPreview? loadedCover = null)
+    private void PresentAlbums(MusicAlbum? selected, int? trackIndex = null, ImagePreview? loadedCover = null)
     {
         int requestedTrack = trackIndex ?? (selected == SelectedAlbum ? SelectedTrackIndex : 0);
         refreshing = true;
         SelectedAlbum = selected;
-        Dictionary<string, AlbumCoverPreview> previousPreviews = coverPreviews;
-        coverPreviews = new Dictionary<string, AlbumCoverPreview>(StringComparer.Ordinal);
+        Dictionary<string, ImagePreview> previousPreviews = coverPreviews;
+        coverPreviews = new Dictionary<string, ImagePreview>(StringComparer.Ordinal);
         if (selected is not null && loadedCover is not null) coverPreviews.Add(selected.CoverImagePath, loadedCover);
         coverErrors.Clear();
         AlbumRow[] rows = project?.MusicAlbums.Select(album =>
         {
-            AlbumCoverPreview? cover = GetCoverPreview(album.CoverImagePath, previousPreviews);
-            return new AlbumRow(album, DisplayTitle(album), $"{album.Songs.Count} track(s)", cover?.Image, CoverHint(album));
+            string path = album.CoverImagePath ?? "";
+            // ListBox creates the bindings for visible rows only. Reuse an existing preview
+            // immediately, but defer new decodes until selection or first display.
+            if (album == selected || previousPreviews.ContainsKey(path)) GetCoverPreview(path, previousPreviews);
+            var preview = new Lazy<ImagePreview?>(() => GetCoverPreview(path, null));
+            return new AlbumRow(album, DisplayTitle(album), $"{album.Songs.Count} track(s)", preview, () => CoverHint(album));
         }).ToArray() ?? [];
         AlbumsList.ItemsSource = rows;
         AlbumRow? selectedRow = rows.FirstOrDefault(row => row.Album == selected);
@@ -105,7 +116,7 @@ public partial class MusicManager : UserControl
         ProjectCounts.Text = $"{rows.Length} album(s) · {project?.MusicAlbums.Sum(album => album.Songs.Count) ?? 0} track(s)";
         CreateAlbumButton.IsEnabled = project is not null && !string.IsNullOrWhiteSpace(NewAlbumTitle.Text);
         PresentAlbumDetails(requestedTrack);
-        foreach (AlbumCoverPreview unused in previousPreviews.Values) unused.Dispose();
+        foreach (ImagePreview unused in previousPreviews.Values) unused.Dispose();
         refreshing = false;
         UpdateTitleDraft();
     }
@@ -131,10 +142,10 @@ public partial class MusicManager : UserControl
         PresentTracks(album.Songs, requestedTrack);
     }
 
-    private AlbumCoverPreview? GetCoverPreview(string? path, Dictionary<string, AlbumCoverPreview> previous)
+    private ImagePreview? GetCoverPreview(string? path, Dictionary<string, ImagePreview>? previous)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
-        if (coverPreviews.TryGetValue(path, out AlbumCoverPreview? current)) return current;
+        if (coverPreviews.TryGetValue(path, out ImagePreview? current)) return current;
         if (coverErrors.ContainsKey(path)) return null;
         try
         {
@@ -144,14 +155,13 @@ public partial class MusicManager : UserControl
                 coverErrors[path] = "Cover file is missing.";
                 return null;
             }
-            if (previous.TryGetValue(path, out AlbumCoverPreview? cached) &&
-                file.LastWriteTimeUtc == cached.LastWriteTimeUtc && file.Length == cached.Length)
+            if (previous is not null && previous.TryGetValue(path, out ImagePreview? cached) && cached.Matches(file))
             {
                 previous.Remove(path);
                 coverPreviews.Add(path, cached);
                 return cached;
             }
-            AlbumCoverPreview loaded = AlbumCoverPreview.Load(file);
+            ImagePreview loaded = ImagePreview.Load(file);
             coverPreviews.Add(path, loaded);
             return loaded;
         }
@@ -173,7 +183,7 @@ public partial class MusicManager : UserControl
     private void PresentCover(MusicAlbum album)
     {
         string path = album.CoverImagePath ?? string.Empty;
-        coverPreviews.TryGetValue(path, out AlbumCoverPreview? preview);
+        coverPreviews.TryGetValue(path, out ImagePreview? preview);
         CoverPreviewImage.Source = preview?.Image;
         CoverPlaceholder.IsVisible = preview is null;
         CoverName.Text = string.IsNullOrWhiteSpace(path) ? "No cover selected" : Path.GetFileName(path.Replace('\\', '/'));
@@ -191,7 +201,7 @@ public partial class MusicManager : UserControl
     {
         if (SelectedAlbum is not { } album) throw new InvalidOperationException("Select an album before choosing a cover.");
         var file = new FileInfo(path);
-        AlbumCoverPreview validated = AlbumCoverPreview.Load(file);
+        ImagePreview validated = ImagePreview.Load(file);
         try
         {
             ApplyPendingEdits();
@@ -309,7 +319,7 @@ public partial class MusicManager : UserControl
         ApplyPendingEdits();
         string[] sources = paths.ToArray();
         owner.Report($"Reading {sources.Length} audio file(s)…");
-        TrackImportResult result = await Task.Run(() => MusicTrackEditor.ImportTracks(mod, album, sources));
+        TrackImportResult result = await Task.Run(() => MusicTrackEditor.ImportTracks(mod, album, sources, ffmpegDirectory: config.FfmpegDirectory));
         if (result.Tracks.Count > 0)
         {
             PresentAlbums(album, album.Songs.Count - 1);
@@ -323,7 +333,7 @@ public partial class MusicManager : UserControl
     {
         if (project is not { } mod || SelectedAlbum is not { } album || SelectedTrack is not { } song) return;
         ApplyPendingEdits();
-        if (await Task.Run(() => MusicTrackEditor.RelinkTrack(mod, album, song, path)))
+        if (await Task.Run(() => MusicTrackEditor.RelinkTrack(mod, album, song, path, config.FfmpegDirectory)))
         {
             PresentAlbums(album);
             owner.MarkProjectChanged($"Relinked {DisplayTitle(song)}.");
@@ -465,7 +475,7 @@ public partial class MusicManager : UserControl
                 Title = "Add audio tracks",
                 SuggestedStartLocation = suggested,
                 AllowMultiple = true,
-                FileTypeFilter = [AudioFiles]
+                FileTypeFilter = [AudioFiles, FilePickerFileTypes.All]
             });
             if (files.Count == 0) return;
 
@@ -492,6 +502,17 @@ public partial class MusicManager : UserControl
         });
     }
 
+    private async void PreviewTrack_Click(object? sender, RoutedEventArgs e)
+    {
+        if (SelectedTrack is not { } song || SelectedAlbum is not { } album || project is null) return;
+        await owner.RunOperationAsync(async () =>
+        {
+            ApplyPendingEdits();
+            await new FmodPreviewWindow(owner, config, project, album, song).ShowDialog(owner);
+            RefreshCurrentAlbum();
+        });
+    }
+
     private async void RelinkTrack_Click(object? sender, RoutedEventArgs e)
     {
         if (SelectedTrack is null) return;
@@ -503,7 +524,7 @@ public partial class MusicManager : UserControl
                 Title = "Choose replacement audio source",
                 SuggestedStartLocation = suggested,
                 AllowMultiple = false,
-                FileTypeFilter = [AudioFiles]
+                FileTypeFilter = [AudioFiles, FilePickerFileTypes.All]
             });
             if (files.Count == 0) return;
             using IStorageFile file = files[0];

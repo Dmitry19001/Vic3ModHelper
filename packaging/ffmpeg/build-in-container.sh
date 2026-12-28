@@ -44,15 +44,19 @@ for library in libogg-1.3.6 libvorbis-1.3.7; do
 done
 
 cd "$work_dir/ffmpeg-9.1"
+# Enable the native audio decoders, including PCM and ADPCM, from the pinned
+# FFmpeg release. Video files only need their audio stream decoded.
+audio_decoders=$(sed -n '/^\/\* audio codecs \*\//,/^\/\* subtitles \*\//p' libavcodec/allcodecs.c \
+    | sed -n 's/^extern const FFCodec ff_\(.*\)_decoder;$/\1/p' | paste -sd, -)
 configure_options=(
     --prefix="$prefix" --disable-autodetect --disable-everything
     --disable-network --disable-doc --disable-debug --disable-ffplay --disable-avdevice
     --disable-gpl --disable-nonfree --disable-version3
     --enable-small --enable-static --disable-shared --enable-ffmpeg --enable-ffprobe
-    --enable-protocol=file --enable-demuxer=mp3,ogg --enable-muxer=ogg
-    --enable-parser=mpegaudio,vorbis,mjpeg,png --enable-decoder=mp3,mp3float,vorbis,mjpeg,png
-    --enable-libvorbis --enable-encoder=libvorbis
-    --enable-filter=aresample,aformat,anull,abuffer,abuffersink
+    --enable-protocol=file,pipe --enable-demuxers --enable-muxer=ogg,wav,pcm_f32le,null
+    --enable-parsers --enable-decoder="$audio_decoders,mjpeg,png"
+    --enable-libvorbis --enable-encoder=libvorbis,pcm_s16le,pcm_f32le
+    --enable-filter=aresample,aformat,anull,abuffer,abuffersink,volume,ebur128,astats
     --pkg-config=pkg-config --pkg-config-flags=--static --extra-cflags="-I$prefix/include" --extra-ldflags="$link_flags"
     "${target_options[@]}"
 )

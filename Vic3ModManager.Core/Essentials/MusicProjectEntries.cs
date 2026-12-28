@@ -15,6 +15,12 @@ internal static class MusicProjectEntries
     public static string MusicPath(MusicAlbum album, Song song) => song.MusicPath ??
         $"music/{StringHelpers.FormatString(album.Title.Key)}/{StringHelpers.FormatString(TrackId(song))}.ogg";
 
+    public static string ExportMusicPath(MusicAlbum album, Song song)
+    {
+        string path = MusicPath(album, song).Replace('\\', '/');
+        return Path.GetExtension(path).Equals(".ogg", StringComparison.OrdinalIgnoreCase) ? path : Path.ChangeExtension(path, ".ogg");
+    }
+
     public static HashSet<string> UsedIdentifiers(Mod project) => project.MusicAlbums.Select(album => album.Id)
         .Concat(Localizations(project).Select(entry => entry.Key))
         .Concat(Tracks(project).Select(track => TrackId(track.Song)))

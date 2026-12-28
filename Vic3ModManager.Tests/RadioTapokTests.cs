@@ -73,6 +73,7 @@ public sealed class RadioTapokTests
         Assert.Empty(roundtrip.Warnings);
         AssertEquivalent(original, roundtrip.Project);
         Assert.Equal(Hash(Path.Combine(source, "thumbnail.png")), Hash(Path.Combine(exported, "thumbnail.png")));
+        Assert.Equal(Hash(Path.Combine(source, "thumbnail.png")), Hash(Path.Combine(exported, ".metadata", "thumbnail.png")));
 
         // Exercise the add-track workflow using a short generated audio fixture in a disposable export.
         MusicAlbum targetAlbum = reloaded.MusicAlbums[0];
@@ -132,6 +133,7 @@ public sealed class RadioTapokTests
         converted.MusicAlbums.RemoveRange(3, 2);
         AssertEquivalent(original, converted);
         Assert.Equal(Hash(Path.Combine(source, "thumbnail.png")), Hash(Path.Combine(destination, "thumbnail.png")));
+        Assert.Equal(Hash(Path.Combine(source, "thumbnail.png")), Hash(Path.Combine(destination, ".metadata", "thumbnail.png")));
     }
 
     private static void AssertTranslations(LocalizableTextEntry title)

@@ -10,6 +10,9 @@ namespace Vic3ModManager;
 
 public partial class LocalizationManager : UserControl
 {
+    private const double RowHeight = 41;
+    private readonly Dictionary<int, List<Control>> visibleRows = [];
+    private LocalizationIndex? index;
     private const double KeyWidth = 250;
     private const double LanguageWidth = 245;
     private static readonly IBrush HeaderBackground = new SolidColorBrush(Color.Parse("#292B2D"));
@@ -26,6 +29,8 @@ public partial class LocalizationManager : UserControl
     {
         InitializeComponent();
         TableScroll.SizeChanged += (_, _) => UpdateColumnWidths();
+        RowsScroll.ScrollChanged += (_, _) => PresentRows();
+        RowsScroll.SizeChanged += (_, _) => PresentRows();
     }
     public LocalizationManager(MainWindow owner) : this() => this.owner = owner;
 
@@ -43,15 +48,17 @@ public partial class LocalizationManager : UserControl
         TranslationGrid.Children.Clear();
         TranslationGrid.RowDefinitions.Clear();
         TranslationGrid.ColumnDefinitions.Clear();
-        Languages = project is not null ? LocalizationEditor.GetLanguages(project) : [];
-        IReadOnlyList<LocalizationRow> rows = project is not null ? LocalizationEditor.GetRows(project) : [];
-        VisibleKeyCount = rows.Count;
+        visibleRows.Clear();
+        index = project is null ? null : new LocalizationIndex(project);
+        Languages = index?.Languages ?? [];
+        VisibleKeyCount = index?.Keys.Count ?? 0;
+        TranslationGrid.Height = RowHeight * VisibleKeyCount;
         ProjectName.Text = project?.Name ?? "No project open";
-        LocalizationCounts.Text = $"{rows.Count} key(s) · {Languages.Count} language(s)";
+        LocalizationCounts.Text = $"{VisibleKeyCount} key(s) · {Languages.Count} language(s)";
         LocalizationFileName.Text = project is null ? "Music localization" : $"{StringHelpers.FormatString(project.Name)}_Music";
         DefaultLanguageLabel.Text = $"Default language: {GameLanguages.GetProjectDefaultName(project)}";
         AddLanguageButton.IsEnabled = project is not null;
-        EmptyTable.IsVisible = rows.Count == 0 || Languages.Count == 0;
+        EmptyTable.IsVisible = VisibleKeyCount == 0 || Languages.Count == 0;
         EmptyTable.Text = Languages.Count == 0 ? "Add a language to begin editing localization." : "Create albums or tracks in Music Manager to add localization keys.";
 
         // Shared column widths keep headers aligned while the rows scroll vertically.
@@ -66,10 +73,28 @@ public partial class LocalizationManager : UserControl
             AddHeader(string.IsNullOrEmpty(language) ? "Unnamed language" : language, column + 1, language);
         }
 
-        for (int index = 0; index < rows.Count; index++)
+        UpdateColumnWidths();
+        refreshing = false;
+        PresentRows();
+    }
+
+    private void PresentRows()
+    {
+        if (refreshing || index is null) return;
+        // A fixed-height scroll surface keeps the scrollbar stable without constructing offscreen editors.
+        int capacity = Math.Max(1, (int)Math.Ceiling(RowsScroll.Bounds.Height / RowHeight));
+        int top = Math.Clamp((int)(RowsScroll.Offset.Y / RowHeight), 0, Math.Max(0, VisibleKeyCount - capacity));
+        int start = Math.Max(0, top - 3);
+        int end = Math.Min(VisibleKeyCount, top + capacity + 4);
+        foreach (var rowNumber in visibleRows.Keys.Where(i => i < start || i >= end).ToArray())
         {
-            LocalizationRow row = rows[index];
-            TranslationGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            foreach (var cell in visibleRows[rowNumber]) TranslationGrid.Children.Remove(cell);
+            visibleRows.Remove(rowNumber);
+        }
+        for (int i = start; i < end; i++)
+        {
+            if (visibleRows.ContainsKey(i)) continue;
+            var row = index.Row(i);
             var key = new SelectableTextBlock
             {
                 Text = row.Key, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12,
@@ -77,12 +102,14 @@ public partial class LocalizationManager : UserControl
             };
             ToolTip.SetTip(key, row.Key);
             var keyCell = new Border { Child = key, BorderBrush = CellBorder, BorderThickness = new Thickness(0, 0, 1, 1) };
-            Grid.SetRow(keyCell, index);
+            keyCell.VerticalAlignment = VerticalAlignment.Top;
+            keyCell.Height = RowHeight;
+            keyCell.Margin = new Thickness(0, i * RowHeight, 0, 0);
             TranslationGrid.Children.Add(keyCell);
-            for (int column = 0; column < Languages.Count; column++) AddCell(row, Languages[column], index, column + 1);
+            var cells = visibleRows[i] = [keyCell];
+            for (int column = 0; column < Languages.Count; column++)
+                cells.Add(AddCell(row, Languages[column], i, column + 1));
         }
-        UpdateColumnWidths();
-        refreshing = false;
     }
 
     private void UpdateColumnWidths()
@@ -123,7 +150,7 @@ public partial class LocalizationManager : UserControl
         ColumnHeaders.Children.Add(header);
     }
 
-    private void AddCell(LocalizationRow row, string language, int rowIndex, int column)
+    private TextBox AddCell(LocalizationRow row, string language, int rowIndex, int column)
     {
         string[] values = row.Translations.TryGetValue(language, out string[]? translations) ? translations : [];
         bool conflict = values.Length > 1;
@@ -132,7 +159,8 @@ public partial class LocalizationManager : UserControl
             Text = values.Length == 1 ? values[0] : string.Empty,
             PlaceholderText = conflict ? "Conflicting translations" : values.Length == 0 ? row.Key : "Empty translation",
             Tag = (row.Key, language), AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
-            FontSize = 13, Height = 37, Margin = new Thickness(2), Padding = new Thickness(7, 5)
+            FontSize = 13, Height = 37, VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(2, rowIndex * RowHeight + 2, 2, 2), Padding = new Thickness(7, 5)
         };
         if (conflict)
         {
@@ -141,16 +169,16 @@ public partial class LocalizationManager : UserControl
         }
         else ToolTip.SetTip(input, values.Length == 0 ? $"Missing translation. Export uses '{row.Key}'." : values[0]);
 
-        Mod? displayedProject = project;
+        var displayed = index!;
         string previousInput = input.Text ?? string.Empty;
         input.TextChanged += (_, _) =>
         {
-            if (refreshing || project is null || displayedProject != project) return;
+            if (refreshing || project is null || displayed != index) return;
             string text = input.Text ?? string.Empty;
             if (text == previousInput) return;
             try
             {
-                if (LocalizationEditor.SetTranslation(project, row.Key, language, text))
+                if (displayed.SetTranslation(row.Key, language, text))
                 {
                     input.ClearValue(BorderBrushProperty);
                     input.PlaceholderText = "Empty translation";
@@ -165,9 +193,9 @@ public partial class LocalizationManager : UserControl
                 owner.Report(exception.Message);
             }
         };
-        Grid.SetRow(input, rowIndex);
         Grid.SetColumn(input, column);
         TranslationGrid.Children.Add(input);
+        return input;
     }
 
     private async void AddLanguage_Click(object? sender, RoutedEventArgs e)

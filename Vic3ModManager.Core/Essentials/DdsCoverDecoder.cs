@@ -7,11 +7,11 @@ public sealed record DdsCoverPixels(int Width, int Height, byte[] Bgra);
 
 public static class DdsCoverDecoder
 {
-    public static DdsCoverPixels Read(string path)
+    public static DdsCoverPixels Read(string path, int maxPixels = int.MaxValue / 4)
     {
         using FileStream stream = File.OpenRead(path);
         var header = new DdsHeader(stream);
-        if (header.Width == 0 || header.Height == 0 || (ulong)header.Width * header.Height > int.MaxValue / 4)
+        if (header.Width == 0 || header.Height == 0 || (ulong)header.Width * header.Height > (ulong)Math.Clamp(maxPixels, 1, int.MaxValue / 4))
             throw new InvalidDataException("Invalid DDS image dimensions.");
         stream.Position = 0;
         using MemoryStream? packedRows = PrepareUncompressedSurface(stream, header, out bool forceOpaque);

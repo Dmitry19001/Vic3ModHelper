@@ -1,0 +1,108 @@
+name: Desktop regression checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: artifacts/media
+          key: media-x64-v1-${{ hashFiles('packaging/ffmpeg/**') }}
+      - name: Build both bundles from checked sources
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: bash packaging/ffmpeg/build-bundled-ffmpeg.sh artifacts/media 2
+      - name: Keep executable permissions across jobs
+        run: tar -czf media.tar.gz -C artifacts/media ffmpeg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media-tools
+          path: media.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-source
+          path: artifacts/media/*-source.tar.gz
+          if-no-files-found: error
+
+  desktop:
+    needs: media
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: windows-2022
+            rid: win-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      RID: ${{ matrix.rid }}
+      VIC3_TEST_FFMPEG_DIRECTORY: ${{ github.workspace }}/ffmpeg/${{ matrix.rid }}/bin
+      VIC3_UI_TEST_BUNDLED_FFMPEG: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: media-tools
+      - run: tar -xzf media.tar.gz
+      - name: Build solution and run fixture tests
+        run: |
+          dotnet build Vic3ModManager.sln -c Release
+          dotnet test Vic3ModManager.Tests -c Release --no-build --logger trx
+      - name: Publish self-contained application
+        run: >-
+          dotnet publish Vic3ModManager -c Release -r ${{ matrix.rid }} --self-contained true
+          -p:FfmpegBundleDirectory="${{ github.workspace }}/ffmpeg/${{ matrix.rid }}" -o publish
+      - name: Check packaged tools and notices
+        shell: pwsh
+        run: |
+          $suffix = if ($IsWindows) { '.exe' } else { '' }
+          foreach ($tool in 'ffmpeg', 'ffprobe') {
+            & "./publish/ffmpeg/bin/$tool$suffix" -version
+            if ($LASTEXITCODE) { throw "$tool failed" }
+          }
+          if (!(Test-Path publish/ffmpeg/NOTICE.txt)) { throw 'No FFmpeg notice' }
+          if (Get-ChildItem publish -Recurse -File -Include '*fmod*.dll','libfmod*.so*') { throw 'Game runtime in package' }
+          Copy-Item LICENSE,Vic3ModManager/icon_authors.txt publish
+      - name: Exercise packaged app on native Wayland
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y weston
+          bash packaging/test-wayland.sh "$PWD/publish/Vic3ModManager"
+          tar -czf Vic3ModHelper-linux-x64.tar.gz -C publish .
+      - name: Exercise packaged Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Start-Process ./publish/Vic3ModManager.exe -ArgumentList '--smoke-test' -PassThru -Wait
+          if ($app.ExitCode -ne 0) { throw "UI tests failed with exit code $($app.ExitCode)" }
+          Compress-Archive -Path publish/* -DestinationPath Vic3ModHelper-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vic3ModHelper-${{ matrix.rid }}
+          path: Vic3ModHelper-${{ matrix.rid }}.*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.rid }}
+          path: Vic3ModManager.Tests/TestResults/*.trx

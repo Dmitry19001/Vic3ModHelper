@@ -2,18 +2,53 @@ namespace Vic3ModManager.Essentials;
 
 public sealed record LocalizationRow(string Key, IReadOnlyDictionary<string, string[]> Translations);
 
+// A table owns one index until a project, language or key is added, removed or renamed.
+// Entries stay live, so recycled rows show edits to shared keys immediately.
+public sealed class LocalizationIndex
+{
+    private readonly Dictionary<string, LocalizableTextEntry[]> entries;
+    private readonly HashSet<string> columns;
+    public IReadOnlyList<string> Languages { get; }
+    public IReadOnlyList<string> Keys { get; }
+
+    public LocalizationIndex(Mod project)
+    {
+        Languages = LocalizationEditor.GetLanguages(project);
+        columns = Languages.ToHashSet(StringComparer.Ordinal);
+        entries = MusicProjectEntries.Localizations(project).Distinct().GroupBy(e => e.Key, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal);
+        Keys = entries.Keys.ToArray();
+    }
+
+    public LocalizationRow Row(int index)
+    {
+        string key = Keys[index];
+        return new(key, entries[key].SelectMany(entry => entry.Translations)
+            .GroupBy(translation => GameLanguages.NormalizeName(translation.Language), StringComparer.Ordinal)
+            .ToDictionary(language => language.Key, language => language.Select(translation => translation.Text ?? string.Empty)
+                .Distinct(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal));
+    }
+
+    public bool SetTranslation(string key, string language, string text)
+    {
+        string column = GameLanguages.NormalizeName(language);
+        if (!columns.Contains(column) || !entries.TryGetValue(key, out var targets))
+            throw new ArgumentException($"Missing localization cell '{key}' in '{language}'.");
+        return LocalizationEditor.SetTranslations(targets, column, text);
+    }
+}
+
 public static class LocalizationEditor
 {
     public static IReadOnlyList<string> GetLanguages(Mod project) => project.LocalizationLanguages
         .Concat(MusicProjectEntries.Localizations(project).SelectMany(entry => entry.Translations).Select(translation => translation.Language))
         .Select(GameLanguages.NormalizeName).Distinct(StringComparer.Ordinal).ToArray();
 
-    public static IReadOnlyList<LocalizationRow> GetRows(Mod project) => MusicProjectEntries.Localizations(project).Distinct()
-        .GroupBy(entry => entry.Key, StringComparer.Ordinal)
-        .Select(group => new LocalizationRow(group.Key, group.SelectMany(entry => entry.Translations)
-            .GroupBy(translation => GameLanguages.NormalizeName(translation.Language), StringComparer.Ordinal)
-            .ToDictionary(language => language.Key, language => language.Select(translation => translation.Text ?? string.Empty)
-                .Distinct(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal))).ToArray();
+    public static IReadOnlyList<LocalizationRow> GetRows(Mod project)
+    {
+        var index = new LocalizationIndex(project);
+        return Enumerable.Range(0, index.Keys.Count).Select(index.Row).ToArray();
+    }
 
     public static string ValidateLanguageName(Mod project, string name, string? replacing = null)
     {

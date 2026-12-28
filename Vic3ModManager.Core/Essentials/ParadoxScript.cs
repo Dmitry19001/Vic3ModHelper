@@ -4,7 +4,7 @@ namespace Vic3ModManager.Essentials;
 
 internal abstract record ScriptValue;
 internal sealed record ScriptAtom(string Text) : ScriptValue;
-internal sealed record ScriptEntry(string? Key, ScriptValue Value);
+internal sealed record ScriptEntry(string? Key, ScriptValue Value, string Raw);
 internal sealed record ScriptBlock(IReadOnlyList<ScriptEntry> Entries) : ScriptValue
 {
     public ScriptValue? Get(string key) => Entries.LastOrDefault(entry => entry.Key == key)?.Value;
@@ -19,7 +19,7 @@ internal sealed class ParadoxScript
 
     private readonly string text;
     private readonly string path;
-    private int position;
+    private int position, tokenStart, previousEnd;
     private int line = 1;
     private Token current;
 
@@ -41,9 +41,10 @@ internal sealed class ParadoxScript
         var entries = new List<ScriptEntry>();
         while (current.Kind != TokenKind.End && current.Kind != TokenKind.CloseBrace)
         {
+            int start = tokenStart;
             if (current.Kind == TokenKind.OpenBrace)
             {
-                entries.Add(new ScriptEntry(null, ReadValue()));
+                entries.Add(new ScriptEntry(null, ReadValue(), text[start..previousEnd]));
                 continue;
             }
 
@@ -54,11 +55,11 @@ internal sealed class ParadoxScript
             if (current.Kind == TokenKind.Equals)
             {
                 Advance();
-                entries.Add(new ScriptEntry(atom, ReadValue()));
+                entries.Add(new ScriptEntry(atom, ReadValue(), text[start..previousEnd]));
             }
             else
             {
-                entries.Add(new ScriptEntry(null, new ScriptAtom(atom)));
+                entries.Add(new ScriptEntry(null, new ScriptAtom(atom), text[start..previousEnd]));
             }
         }
 
@@ -89,7 +90,11 @@ internal sealed class ParadoxScript
         return atom;
     }
 
-    private void Advance() => current = NextToken();
+    private void Advance()
+    {
+        previousEnd = position;
+        current = NextToken();
+    }
 
     private Token NextToken()
     {
@@ -109,6 +114,7 @@ internal sealed class ParadoxScript
                 continue;
             }
 
+            tokenStart = position;
             int tokenLine = line;
             position++;
             switch (character)

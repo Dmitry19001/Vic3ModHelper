@@ -96,6 +96,8 @@ public partial class MainWindow
             Navigate("Home");
             Check(PageHost.Content == home, "Return to Home");
 
+            await TestVirtualizedTranslationsAsync();
+            await OpenSavedProjectAsync("Smoke_Test_Beta");
             string externalPath = Path.Combine(Path.GetDirectoryName(Projects.DirectoryPath)!, "external.json");
             ProjectStore.SaveToFile(new Mod("Smoke External", "External project", "1.0"), externalPath);
             await OpenExternalProjectAsync(externalPath);
@@ -106,7 +108,15 @@ public partial class MainWindow
             {
                 InstalledMusicMod? discovered = home.InstalledMods.FirstOrDefault(mod => SamePath(mod.DirectoryPath, Path.GetFullPath(source)));
                 Check(discovered is not null, "Installed Workshop discovery");
-                home.FindControl<ComboBox>("InstalledModsList")!.SelectedItem = discovered;
+                var installedModsList = home.FindControl<ComboBox>("InstalledModsList")!;
+                var installedThumbnail = home.FindControl<Image>("InstalledThumbnailImage")!;
+                var projectThumbnail = home.FindControl<Image>("ProjectThumbnailImage")!;
+                installedModsList.SelectedItem = discovered;
+                Check(installedThumbnail.Source is Bitmap && home.FindControl<TextBlock>("InstalledThumbnailStatus")!.Text == "700 × 700 px",
+                    "Installed RadioTapok mod thumbnail preview");
+                installedModsList.SelectedItem = null;
+                Check(installedThumbnail.Source is null, "Clearing installed mod selection clears thumbnail");
+                installedModsList.SelectedItem = discovered;
                 Button importButton = home.FindControl<Button>("ImportSelectedButton")!;
                 Check(importButton.IsEnabled, "Installed mod selection enables import");
                 importButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -117,6 +127,22 @@ public partial class MainWindow
                     imported.MusicAlbums.Sum(album => album.Songs.Count) == 33, "RadioTapok import");
                 Check(File.Exists(Projects.GetPath(imported.Name)) && Projects.Load("RadioTapok").MusicAlbums.Count == 3,
                     "Imported project saved and reloaded");
+                Check(projectThumbnail.Source is Bitmap && home.FindControl<StackPanel>("ProjectThumbnailPanel")!.IsVisible,
+                    "Imported mod displays its thumbnail on Home");
+                string? thumbnailScreenshot = Environment.GetEnvironmentVariable("VIC3_UI_TEST_THUMBNAIL_SCREENSHOT");
+                if (!string.IsNullOrWhiteSpace(thumbnailScreenshot))
+                {
+                    await Task.Delay(150);
+                    var size = new PixelSize((int)Math.Ceiling(MainChrome.Bounds.Width * RenderScaling),
+                        (int)Math.Ceiling(MainChrome.Bounds.Height * RenderScaling));
+                    using var bitmap = new RenderTargetBitmap(size, new Vector(96 * RenderScaling, 96 * RenderScaling));
+                    bitmap.Render(MainChrome);
+                    bitmap.Save(thumbnailScreenshot, PngBitmapEncoderOptions.Default);
+                }
+                await OpenSavedProjectAsync("Smoke_Test_Renamed");
+                Check(projectThumbnail.Source is null, "Switching to a project without a thumbnail clears its preview");
+                await OpenSavedProjectAsync("RadioTapok");
+                Check(projectThumbnail.Source is Bitmap, "Reloading imported RadioTapok restores its thumbnail");
                 Navigate("Music Manager");
                 Check(musicManager.SelectedAlbum?.Id == "Epoch_of_Empires" && musicManager.VisibleTrackCount == 8, "Imported first album and tracks");
                 Check(coverImage.Source is Bitmap && !coverPlaceholder.IsVisible && coverInfo.Text == "800 × 450 px", "First RadioTapok DDS cover preview");
@@ -419,6 +445,74 @@ public partial class MainWindow
                 !string.IsNullOrWhiteSpace(conversionCover) && ModManager.CurrentMod is { Name: "RadioTapok" })
                 await RunExportManagerSmokeAsync(useBundledFfmpeg ? string.Empty : ffmpegDirectory, conversionAudio, conversionCover);
 
+            string? fmodAudio = Environment.GetEnvironmentVariable("VIC3_UI_TEST_FMOD_AUDIO");
+            if (!string.IsNullOrWhiteSpace(fmodAudio))
+            {
+                var preview = new FmodPreviewWindow(config, fmodAudio);
+                Task previewDialog = preview.ShowDialog(this);
+                var play = preview.FindControl<Button>("PlayButton")!;
+                var playback = preview.FindControl<TextBlock>("PlaybackStatus")!;
+                for (int attempt = 0; !play.IsEnabled && attempt < 150; attempt++) await Task.Delay(100);
+                string? gameStatus = preview.FindControl<TextBlock>("GameStatus")!.Text;
+                Check(play.IsEnabled && gameStatus?.StartsWith("FMOD 2.02.") == true &&
+                    gameStatus.Contains(VictoriaGameDiscovery.Validate(config.GameDirectory).FmodLibrary),
+                    $"Automatically discovered game runtime: {gameStatus}");
+                string gameRoot = config.GameDirectory;
+                Check(preview.FindControl<TextBox>("AudioFile")!.Text == Path.GetFileName(fmodAudio),
+                    "Preview shows the track filename even for a long source path");
+                preview.FindControl<Slider>("VolumeInput")!.Value = 0;
+                play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int attempt = 0; !playback.Text!.StartsWith("Playing") && attempt < 100; attempt++) await Task.Delay(50);
+                Check(playback.Text!.StartsWith("Playing"), "FMOD plays the converted RadioTapok preview after a volume change");
+                var progress = preview.FindControl<Slider>("Timeline")!;
+                for (int attempt = 0; progress.Value == 0 && attempt < 100; attempt++) await Task.Delay(50);
+                Check(progress.Value > 0, "FMOD playback position advances");
+                preview.FindControl<Button>("PauseButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int attempt = 0; !playback.Text!.StartsWith("Paused") && attempt < 100; attempt++) await Task.Delay(50);
+                Check(playback.Text!.StartsWith("Paused"), "FMOD pause control");
+                progress.Value = 20000;
+                Check(preview.FindControl<TextBlock>("Elapsed")!.Text == "00:20", "FMOD slider seek control");
+                play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int attempt = 0; progress.Value <= 20000 && attempt < 100; attempt++) await Task.Delay(50);
+                Check(playback.Text!.StartsWith("Playing") && progress.Value > 20000, "FMOD resumes from the chosen position");
+                preview.FindControl<Button>("StopButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int attempt = 0; !playback.Text!.StartsWith("Stopped") && attempt < 100; attempt++) await Task.Delay(50);
+                Check(playback.Text!.StartsWith("Stopped") && progress.Value == 0, "FMOD stop control");
+                string? fmodScreenshot = Environment.GetEnvironmentVariable("VIC3_UI_TEST_FMOD_SCREENSHOT");
+                if (!string.IsNullOrWhiteSpace(fmodScreenshot))
+                {
+                    await Task.Delay(150);
+                    var size = new PixelSize((int)Math.Ceiling(preview.Bounds.Width * preview.RenderScaling),
+                        (int)Math.Ceiling(preview.Bounds.Height * preview.RenderScaling));
+                    using var bitmap = new RenderTargetBitmap(size, new Vector(96 * preview.RenderScaling, 96 * preview.RenderScaling));
+                    bitmap.Render(preview);
+                    bitmap.Save(fmodScreenshot, PngBitmapEncoderOptions.Default);
+                }
+                // Change only a link in the disposable test directory, leaving Steam's files intact.
+                if (OperatingSystem.IsLinux())
+                {
+                    string manualRoot = Path.Combine(Path.GetDirectoryName(Projects.DirectoryPath)!, "manual game");
+                    Directory.CreateDirectory(Path.Combine(manualRoot, "game"));
+                    string binaries = Directory.CreateDirectory(Path.Combine(manualRoot, "binaries")).FullName;
+                    File.CreateSymbolicLink(Path.Combine(binaries, "victoria3"), Path.Combine(gameRoot, "binaries", "victoria3"));
+                    string library = Path.Combine(binaries, "libfmod.so");
+                    File.CreateSymbolicLink(library + ".13", VictoriaGameDiscovery.Validate(gameRoot).FmodLibrary);
+                    await preview.SelectGameDirectoryAsync(manualRoot);
+                    Check(config.GameDirectory == manualRoot && playback.Text!.StartsWith("Stopped"),
+                        "Manual game-root selection reconnects and remembers the installation");
+                    File.Move(library + ".13", library);
+                    play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    for (int attempt = 0; !playback.Text!.StartsWith("Playing") && attempt < 100; attempt++) await Task.Delay(50);
+                    Check(playback.Text!.StartsWith("Playing") && preview.FindControl<TextBlock>("GameStatus")!.Text!.EndsWith(library),
+                        "FMOD reloads the changed runtime path before playing again");
+                }
+                preview.Close();
+                await previewDialog;
+            }
+
+            if (Environment.GetEnvironmentVariable("VIC3_UI_TEST_TUNING_PROJECT") is { Length: > 0 } tuningProject)
+                await RunTuningSmokeAsync(tuningProject);
+
             var dialog = new CustomMessageBox("Smoke test", "Confirm the owner-modal window.", new DialogOption("OK", DialogChoice.Confirm, true));
             dialog.Opened += async (_, _) =>
             {
@@ -455,6 +549,17 @@ public partial class MainWindow
         string jpegPath = Path.Combine(fullSizeCovers ?? coverFixtures, "cover.jpg");
         MusicAlbum mp3Album = musicManager.CreateAlbum("Vic3ModHelper test MP3");
         Song mp3 = (await musicManager.ImportTracksAsync([mp3Path])).Tracks.Single();
+        IReadOnlyList<Song> additionalMedia = [];
+        if (Environment.GetEnvironmentVariable("VIC3_UI_TEST_EXTENDED_MEDIA") == "1")
+        {
+            TrackImportResult media = await musicManager.ImportTracksAsync(
+                [Path.Combine(audioFixtures, "tone.flac"), Path.Combine(audioFixtures, "with-audio.mp4"), Path.Combine(audioFixtures, "opus.ogg")]);
+            Check(media.Tracks.Count == 3 && media.Failures.Count == 0 && media.Tracks.All(track => track.Duration > 0),
+                "Import FLAC, MP4 audio and Ogg Opus using automatic bundled FFprobe");
+            additionalMedia = media.Tracks;
+        }
+        int conversionCount = 1 + additionalMedia.Count;
+        int totalTracks = 34 + conversionCount;
         musicManager.SetSelectedCover(pngPath);
         MusicAlbum oggAlbum = musicManager.CreateAlbum("Vic3ModHelper test OGG");
         Song ogg = (await musicManager.ImportTracksAsync([oggPath])).Tracks.Single();
@@ -467,6 +572,11 @@ public partial class MainWindow
         home.SetDraft(home.ReadDraft() with { Name = "RadioTapok Vic3ModHelper Test", Description = "Local cross-platform export verification.", Version = "1.5-test" });
         Navigate("Export");
         var path = exportPage.FindControl<TextBox>("ExportPathTextBox")!;
+        var qualityInput = exportPage.FindControl<NumericUpDown>("VorbisQualityInput")!;
+        var gainInput = exportPage.FindControl<NumericUpDown>("ConversionGainInput")!;
+        Check(qualityInput.Value == 9m && gainInput.Value == -2m, "High-quality Vorbis export defaults");
+        qualityInput.Value = 10m;
+        gainInput.Value = -3m;
         var begin = exportPage.FindControl<Button>("BeginExportButton")!;
         var cancel = exportPage.FindControl<Button>("CancelExportButton")!;
         var status = exportPage.FindControl<TextBlock>("ExportStatus")!;
@@ -486,11 +596,11 @@ public partial class MainWindow
 
         begin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await CompleteDialogAsync(DialogChoice.SkipConversion);
-        Check(exportPage.LastResult is { Tracks: 34, SkippedTracks: 1, ConvertedAudioFiles: 0, ConvertedCovers: 2 } && bar.Value == 100,
-            "Skip MP3 export succeeds without FFmpeg and reaches 100 percent");
+        Check(exportPage.LastResult is { Tracks: 34, ConvertedAudioFiles: 0, ConvertedCovers: 2 } skippedResult && skippedResult.SkippedTracks == conversionCount && bar.Value == 100,
+            "Skip audio conversion export succeeds without FFmpeg and reaches 100 percent");
         ModImportResult skipped = new ModImporter().Import(destination);
         Check(skipped.Warnings.Count == 0 && skipped.Project.MusicAlbums[3].Songs.Count == 0 && skipped.Project.MusicAlbums.Sum(album => album.Songs.Count) == 34,
-            "Skipped export has no dangling MP3 references");
+            "Skipped export has no dangling references to tracks requiring conversion");
 
         begin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await CompleteDialogAsync(DialogChoice.Convert, waitForCompletion: false);
@@ -522,24 +632,42 @@ public partial class MainWindow
         begin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await CompleteDialogAsync(DialogChoice.ConvertDontAsk, waitForCompletion: false);
         await CompleteDialogAsync(DialogChoice.Confirm);
-        Check(exportPage.LastResult is { Tracks: 35, Albums: 5, SkippedTracks: 0, ConvertedAudioFiles: 1, ConvertedCovers: 2 } &&
+        Check(exportPage.LastResult is { Albums: 5, SkippedTracks: 0, ConvertedCovers: 2 } completedResult &&
+            completedResult.Tracks == totalTracks && completedResult.ConvertedAudioFiles == conversionCount &&
             bar.Value == 100 && status.Text == "Export complete", "Repeated mixed-format export completed successfully");
         ModImportResult roundtrip = new ModImporter().Import(destination);
         Check(roundtrip.Warnings.Count == 0 && roundtrip.Project.Name == "RadioTapok Vic3ModHelper Test" &&
-            roundtrip.Project.MusicAlbums.Sum(album => album.Songs.Count) == 35 && LocalizationEditor.GetLanguages(roundtrip.Project).Count == 2,
+            roundtrip.Project.MusicAlbums.Sum(album => album.Songs.Count) == totalTracks && LocalizationEditor.GetLanguages(roundtrip.Project).Count == 2,
             "Completed mod reimports with all albums, tracks and languages");
-        Song converted = roundtrip.Project.MusicAlbums[3].Songs.Single();
+        Song converted = roundtrip.Project.MusicAlbums[3].Songs.First();
         using (var vorbis = new NVorbis.VorbisReader(converted.OriginalPath!))
             Check(vorbis.TotalTime > TimeSpan.Zero && converted.Id == mp3.Id && converted.MusicPath == mp3.MusicPath &&
                 converted.Title!.ToStringByLanguage("Russian") == "Тестовая запись MP3", "MP3 output is valid Vorbis with preserved identifiers and translations");
+        foreach (Song source in additionalMedia)
+        {
+            Song exported = roundtrip.Project.MusicAlbums[3].Songs.Single(song => song.Id == source.Id);
+            using var vorbis = new NVorbis.VorbisReader(exported.OriginalPath!);
+            Check(vorbis.TotalTime > TimeSpan.Zero && exported.MusicPath == source.MusicPath,
+                $"Converted {Path.GetExtension(source.OriginalPath)} source to game-ready Vorbis");
+        }
         DdsCoverPixels png = DdsCoverDecoder.Read(roundtrip.Project.MusicAlbums[3].CoverImagePath);
         DdsCoverPixels jpeg = DdsCoverDecoder.Read(roundtrip.Project.MusicAlbums[4].CoverImagePath);
         using var pngSource = new Bitmap(pngPath);
         using var jpegSource = new Bitmap(jpegPath);
         Check(png.Width == pngSource.PixelSize.Width && png.Height == pngSource.PixelSize.Height && jpeg.Width == jpegSource.PixelSize.Width &&
             jpeg.Height == jpegSource.PixelSize.Height, "PNG and JPEG covers converted to readable DDS at their source dimensions");
+        string? thumbnail = ModThumbnail.GetProjectPath(current);
+        string? exportedThumbnail = ModThumbnail.GetProjectPath(roundtrip.Project);
+        Check(thumbnail is not null && exportedThumbnail is not null &&
+            exportedThumbnail == Path.Combine(destination, ".metadata", "thumbnail.png") &&
+            File.ReadAllBytes(thumbnail).SequenceEqual(File.ReadAllBytes(exportedThumbnail)) &&
+            File.ReadAllBytes(thumbnail).SequenceEqual(File.ReadAllBytes(Path.Combine(destination, "thumbnail.png"))),
+            "Original mod thumbnail preserved for both launcher and Workshop in final export");
         Check(roundtrip.Project.MusicAlbums.Take(3).SelectMany(album => album.Songs).Select(song => song.Id)
             .SequenceEqual(current.MusicAlbums.Take(3).SelectMany(album => album.Songs).Select(song => song.Id)), "Original 33 track definitions retained in final export");
+        Check(config.VorbisQuality == 10m && config.ConversionGainDb == -3m &&
+            exportPage.FindControl<SelectableTextBlock>("ExportLogTextBlock")!.Text!.Contains("Vorbis quality 10, gain -3 dB"),
+            "Export applies and remembers selected quality and gain");
         Check(!config.AskForConversionConfirm && config.ExportDirectory == Path.GetFullPath(parent) && HasUnsavedChanges &&
             ProjectChooser.IsEnabled && SaveProjectButton.IsEnabled && exportPage.FindControl<Button>("OpenOutputButton")!.IsEnabled,
             "Export remembers preferences and restores navigation without saving project edits");
@@ -563,6 +691,33 @@ public partial class MainWindow
     {
         if (!condition) throw new InvalidOperationException($"Smoke test failed: {description}.");
         Console.WriteLine($"PASS: {description}");
+    }
+
+    private async Task TestVirtualizedTranslationsAsync()
+    {
+        var large = new Mod("Virtual rows", "", "1");
+        var languages = new[] { "English", "Russian", "Spanish", "German", "Polish", "Japanese", "Korean", "French" };
+        large.AdditionalLocalizationEntries = Enumerable.Range(0, 2000).Select(i =>
+            new LocalizableTextEntry($"row_{i}") { Translations = languages.Select(l => new Translation(l, $"value {i}")).ToList() }).ToList();
+        ActivateProject(large);
+        Navigate("Localization Manager");
+        await Task.Delay(150);
+        var scroll = localizationManager.FindControl<ScrollViewer>("RowsScroll")!;
+        var grid = localizationManager.FindControl<Grid>("TranslationGrid")!;
+        Check(localizationManager.VisibleKeyCount == 2000 && grid.Children.Count < 600, "Limit editors to visible rows in a 16,000-cell table");
+        TranslationInput("row_0", "English").Text = "edited";
+        await Task.Delay(100);
+        scroll.Offset = new Vector(0, scroll.Extent.Height);
+        await Task.Delay(150);
+        Check(TranslationInput("row_1999", "French").Text == "value 1999" && grid.Children.Count < 600,
+            "Scroll to the last row without creating all editors");
+        scroll.Offset = default;
+        await Task.Delay(150);
+        Check(TranslationInput("row_0", "English").Text == "edited", "Recreated rows reflect live edits");
+        await SaveProjectAsync();
+        Check(Projects.Load("Virtual_rows").AdditionalLocalizationEntries[0].ToStringByLanguage("English") == "edited",
+            "Save an edited virtual row");
+        Navigate("Home");
     }
 
     private TextBox TranslationInput(string key, string language) => localizationManager.FindControl<Grid>("TranslationGrid")!

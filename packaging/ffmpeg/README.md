@@ -1,6 +1,8 @@
 # Bundled FFmpeg
 
-The preview packages include FFmpeg 9.1 and ffprobe built from the official release archive, with libogg 1.3.6 and libvorbis 1.3.7 linked into the executables. The configuration enables local MP3 input, Vorbis audio encoding, OGG input/output and decoding common embedded MP3 cover art. GPL, nonfree and network components are disabled. Linux targets the Ubuntu 22.04 glibc baseline, and Windows targets x86-64 using MinGW-w64.
+The preview packages include FFmpeg 9.1 and ffprobe built from the official release archive, with libogg 1.3.6 and libvorbis 1.3.7 linked into the executables. The configuration enables FFmpeg’s native audio decoders (including FLAC, AAC, ALAC, Opus, MP3, PCM, WMA and others), native demuxers and parsers, and Vorbis audio encoding in Ogg containers. The build reads audio from common video containers such as MP4, MOV, Matroska, WebM and AVI. It includes JPEG and PNG decoders for embedded cover art. GPL, nonfree and network components are disabled. Linux targets the Ubuntu 22.04 glibc baseline, and Windows targets x86-64 using MinGW-w64.
+
+Stage 8 includes the volume, ebur128 and astats filters, PCM encoders, WAV, raw float and null output, and a pipe for streaming decoded samples. The app restricts media input to the local file protocol. The analysis pipeline reads the first audio stream and reduces samples to 50 ms waveform windows while FFmpeg measures integrated loudness and true peak.
 
 ## Build and publish
 
@@ -27,7 +29,7 @@ When rebuilding from that source archive, place its `sources/` contents in the o
 
 ## Runtime
 
-Automatic FFmpeg discovery checks the application's bundled binaries before PATH. Leave the FFmpeg directory blank in Settings to use this default. An explicit directory continues to support a user-provided compatible installation. Conversion uses local subprocesses, including cancellation and process diagnostics.
+Automatic FFmpeg discovery checks the application's bundled binaries before PATH. Leave the FFmpeg directory blank in Settings to use this default. An explicit directory continues to support a user-provided compatible installation. The app probes the first audio stream, extracts it from audio or video files, and converts it to Ogg Vorbis using the selected quality and fixed gain. The defaults are quality 9 (approximately 320 kbps nominal for 44.1 kHz stereo) and −2 dB gain for headroom. The `volume` filter applies a uniform level reduction when requested. Existing valid Ogg Vorbis files are copied. The file picker includes an all-files filter for other local media supported by the bundled codecs and demuxers. Conversion uses local subprocesses, including cancellation and process diagnostics.
 
 - [Official FFmpeg releases](https://ffmpeg.org/download.html)
 - [FFmpeg licensing](https://ffmpeg.org/legal.html)

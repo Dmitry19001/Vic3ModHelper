@@ -21,7 +21,7 @@ public sealed class ExportWorkflowTests
         second.CoverImagePath = MediaConversionTests.Fixture("cover.png");
         string destination = temp.GetPath("export");
         ModExportResult result = await new ModExporter().ExportAsync(mod, destination, ffmpegDirectory: temp.GetPath("missing-ffmpeg"),
-            options: new ModExportOptions(SkipMp3Conversion: true, RequireTracks: true));
+            options: new ModExportOptions(SkipAudioConversion: true, RequireTracks: true));
         Assert.Equal(2, result.Albums);
         Assert.Equal(1, result.Tracks);
         Assert.Equal(2, result.SkippedTracks);
@@ -49,7 +49,7 @@ public sealed class ExportWorkflowTests
         Assert.Contains("at least one audio track", empty.Message);
         MusicAlbumEditor.CreateAlbum(mod, "Album").AddSong(new Song(new LocalizableTextEntry("song"), temp.GetPath("missing.mp3"), 2));
         InvalidDataException skipped = await Assert.ThrowsAsync<InvalidDataException>(() => exporter.ExportAsync(mod, destination,
-            options: new ModExportOptions(SkipMp3Conversion: true, RequireTracks: true)));
+            options: new ModExportOptions(SkipAudioConversion: true, RequireTracks: true)));
         Assert.Contains("No tracks remain", skipped.Message);
         Assert.Empty(Directory.GetFileSystemEntries(temp.Root));
     }
@@ -122,11 +122,6 @@ public sealed class ExportWorkflowTests
         Mod mod = NewProject();
         string destination = output.GetPath("export");
         var exporter = new ModExporter();
-        string validAudio = mod.MusicAlbums[0].Songs[0].OriginalPath!;
-        mod.MusicAlbums[0].Songs[0].OriginalPath = source.WriteText("corrupt.ogg", "bad audio");
-        InvalidDataException audio = await Assert.ThrowsAsync<InvalidDataException>(() => exporter.ExportAsync(mod, destination));
-        Assert.Contains("Invalid OGG Vorbis audio", audio.Message);
-        mod.MusicAlbums[0].Songs[0].OriginalPath = validAudio;
         mod.MusicAlbums[0].CoverImagePath = source.WriteBytes("corrupt.dds", [1, 2, 3]);
         InvalidDataException cover = await Assert.ThrowsAsync<InvalidDataException>(() => exporter.ExportAsync(mod, destination));
         Assert.Contains("Invalid DDS cover", cover.Message);

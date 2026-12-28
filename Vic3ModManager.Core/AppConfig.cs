@@ -14,9 +14,14 @@ public sealed class AppConfig
 
     public string ConfigVersion { get; set; } = AppConfigVersion;
     public bool AskForConversionConfirm { get; set; } = true;
+    public bool ParallelAudio { get; set; } = true;
+    [JsonIgnore] public int AudioWorkers => ParallelAudio ? 2 : 1;
     public bool AutoSaveIsEnabled { get; set; } = true;
     public string FfmpegDirectory { get; set; } = string.Empty;
     public string ExportDirectory { get; set; } = string.Empty;
+    public string GameDirectory { get; set; } = string.Empty;
+    public decimal VorbisQuality { get; set; } = AudioConverter.DefaultQuality;
+    public decimal ConversionGainDb { get; set; } = AudioConverter.DefaultGainDb;
     public GameLanguages.DefaultLanguages ModDefaultLanguage { get; set; } = GameLanguages.DefaultLanguages.English;
     public static AppConfig Instance => Default.Value;
 
@@ -31,6 +36,8 @@ public sealed class AppConfig
         AppConfig config = JsonConvert.DeserializeObject<AppConfig>(File.ReadAllText(source))
             ?? throw new InvalidDataException($"Unable to load settings from '{source}'.");
         config.configPath = path;
+        config.VorbisQuality = Math.Clamp(config.VorbisQuality, -1, 10);
+        config.ConversionGainDb = Math.Clamp(config.ConversionGainDb, -12, 0);
 
         if (!File.Exists(path) || config.ConfigVersion != AppConfigVersion)
         {

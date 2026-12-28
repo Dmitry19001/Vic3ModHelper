@@ -30,13 +30,17 @@ public partial class MainWindow : Window
         Projects = projects;
         this.config = config;
         home = new Home(this, config);
-        musicManager = new MusicManager(this);
+        musicManager = new MusicManager(this, config);
         localizationManager = new LocalizationManager(this);
         exportPage = new Export(this, config);
         PageHost.Content = home;
         ModManager.OnModSwitched += ProjectSwitched;
         Closing += MainWindow_Closing;
-        Closed += (_, _) => ModManager.OnModSwitched -= ProjectSwitched;
+        Closed += (_, _) =>
+        {
+            ModManager.OnModSwitched -= ProjectSwitched;
+            home.DisposePreviews();
+        };
         Opened += (_, _) => Console.WriteLine($"Main window opened at {RenderScaling:P0} scale.");
 
         try
@@ -56,10 +60,10 @@ public partial class MainWindow : Window
     internal ProjectStore Projects { get; } = null!;
     internal bool HasUnsavedChanges => modelDirty || home.HasPendingChanges || musicManager.HasPendingTitle;
 
-    internal void MarkProjectChanged(string message)
+    internal void MarkProjectChanged(string message, int? knownLanguages = null)
     {
         modelDirty = true;
-        home.RefreshSummary();
+        home.RefreshSummary(knownLanguages);
         UpdateSaveButton();
         Report($"{message} Unsaved changes.");
     }
@@ -69,7 +73,7 @@ public partial class MainWindow : Window
         if (languageStructureChanged && ModManager.CurrentMod is { } mod) home.SyncLocalizationDefault(mod);
         // Refresh the hidden title editors so saving cannot reapply stale default-language text.
         musicManager.SyncLocalizationTitles();
-        MarkProjectChanged(message);
+        MarkProjectChanged(message, localizationManager.Languages.Count);
     }
 
     internal void Report(string message)
@@ -136,6 +140,9 @@ public partial class MainWindow : Window
 
     private void ProjectSwitched(object? sender, EventArgs e)
     {
+        // Freeze inherited defaults for this project before the first Save or Discard.
+        if (ModManager.CurrentMod is { } opened)
+            opened.AudioDefaults ??= new Audio.AudioDefaults(config.VorbisQuality, config.ConversionGainDb);
         savedSnapshot = ModManager.CurrentMod is { } mod ? ProjectStore.Copy(mod) : null;
         modelDirty = false;
         home.ShowProject(ModManager.CurrentMod);
@@ -344,19 +351,22 @@ public partial class MainWindow : Window
         Report($"Opened {mod.Name}.");
     }
 
-    internal async Task BrowseProjectAsync()
+    internal async Task BrowseProjectAsync(bool restoreBackup = false)
     {
         using IStorageFolder? suggested = await GetPickerFolderAsync(Projects.DirectoryPath);
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open Vic3ModHelper project",
+            Title = restoreBackup ? "Restore project from backup" : "Open Vic3ModHelper project",
             SuggestedStartLocation = suggested,
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("Vic3ModHelper projects") { Patterns = ["*.json"] }]
+            FileTypeFilter = restoreBackup
+                ? [new FilePickerFileType("Migration backups") { Patterns = ["*_backup_*.json"] }]
+                : [new FilePickerFileType("Vic3ModHelper projects") { Patterns = ["*.json"] }]
         });
         if (files.Count == 0) return;
         using IStorageFile file = files[0];
         string path = file.TryGetLocalPath() ?? throw new IOException("The selected project does not have a local filesystem path.");
+        if (restoreBackup && !ProjectStore.IsBackup(path)) throw new InvalidDataException("Select a migration backup.");
         await OpenExternalProjectAsync(path);
     }
 

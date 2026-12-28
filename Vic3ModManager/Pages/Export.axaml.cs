@@ -1,10 +1,10 @@
-using System.Text;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Vic3ModManager.Essentials;
 using Vic3ModManager.Windows;
+using Vic3ModManager.Audio;
 
 namespace Vic3ModManager;
 
@@ -12,8 +12,10 @@ public partial class Export : UserControl
 {
     private readonly MainWindow owner = null!;
     private readonly AppConfig config = null!;
-    private readonly StringBuilder log = new();
+    private readonly Queue<string> log = new();
+    private bool flushPending;
     private Mod? project;
+    private bool loadingDefaults;
     private string projectName = string.Empty;
     private CancellationTokenSource? activeExport;
     private string? lastOutput;
@@ -26,6 +28,10 @@ public partial class Export : UserControl
     {
         this.owner = owner;
         this.config = config;
+        VorbisQualityInput.Value = config.VorbisQuality;
+        ConversionGainInput.Value = config.ConversionGainDb;
+        VorbisQualityInput.ValueChanged += DefaultsChanged;
+        ConversionGainInput.ValueChanged += DefaultsChanged;
         ExportPathTextBox.Text = string.IsNullOrWhiteSpace(config.ExportDirectory)
             ? ApplicationPaths.GetDefaultGameModDirectory() : config.ExportDirectory;
         UpdateDestination();
@@ -42,17 +48,54 @@ public partial class Export : UserControl
         }
         projectName = draftName ?? project?.Name ?? string.Empty;
         ProjectName.Text = projectName;
-        int albums = project?.MusicAlbums.Count ?? 0;
-        int tracks = project?.MusicAlbums.Sum(album => album.Songs.Count) ?? 0;
-        int mp3 = project?.MusicAlbums.Sum(album => album.Songs.Count(IsMp3)) ?? 0;
-        int coverConversions = project?.MusicAlbums.Count(album => Path.GetExtension(album.CoverImagePath)?.ToLowerInvariant() is ".png" or ".jpg" or ".jpeg") ?? 0;
-        ProjectCounts.Text = $"{albums} album(s) · {tracks} track(s) · {(project is null ? 0 : LocalizationEditor.GetLanguages(project).Count)} language(s)";
-        ConversionInfo.Text = tracks == 0 ? "Add audio tracks in Music Manager before exporting."
-            : $"{mp3} MP3 track reference(s) · {coverConversions} cover conversion(s)";
+        if (project is not null)
+        {
+            loadingDefaults = true;
+            AudioDefaults settings = AudioDefaults.For(project, config);
+            VorbisQualityInput.Value = settings.Quality;
+            ConversionGainInput.Value = settings.GainDb;
+            loadingDefaults = false;
+        }
+        UpdateSummary();
         UpdateDestination();
     }
 
-    private static bool IsMp3(Song song) => string.Equals(Path.GetExtension(song.OriginalPath), ".mp3", StringComparison.OrdinalIgnoreCase);
+    private void DefaultsChanged(object? sender, RoutedEventArgs e)
+    {
+        if (loadingDefaults || project is null || VorbisQualityInput.Value is not decimal q || ConversionGainInput.Value is not decimal g) return;
+        var defaults = new AudioDefaults(q, g);
+        if (AudioDefaults.For(project, config) == defaults) return;
+        project.AudioDefaults = defaults;
+        owner.MarkProjectChanged("Changed project audio defaults.");
+        UpdateSummary();
+    }
+
+    private CancellationTokenSource? summaryWork;
+
+    private async void UpdateSummary()
+    {
+        summaryWork?.Cancel();
+        var mod = project;
+        if (mod is null) { ProjectCounts.Text = ConversionInfo.Text = ""; return; }
+        using var request = new CancellationTokenSource();
+        summaryWork = request;
+        try
+        {
+            int albums = mod.MusicAlbums.Count;
+            int languages = LocalizationEditor.GetLanguages(mod).Count;
+            int covers = mod.MusicAlbums.Count(album => Path.GetExtension(album.CoverImagePath)?.ToLowerInvariant() is ".png" or ".jpg" or ".jpeg");
+            ConversionInfo.Text = "Checking audio…";
+            var size = await AudioTuning.SummarizeAsync(mod, AudioDefaults.For(mod, config), request.Token);
+            if (request.IsCancellationRequested) return;
+            ProjectCounts.Text = $"{albums} album(s) · {size.References} track(s) · {languages} language(s)";
+            ConversionInfo.Text = size.References == 0 ? "Add audio tracks in Music Manager before exporting." :
+                $"{size.Files} audio file(s) · {size.Conversions} to convert · {size.Custom} custom · {covers} cover conversion(s)\n" +
+                $"Audio size ≈ {size.Bytes / 1048576d:0.0} MiB" + (size.Unknown > 0 ? $" + {size.Unknown} unmeasured" : "");
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) { if (!request.IsCancellationRequested) ConversionInfo.Text = ex.Message; }
+        finally { if (summaryWork == request) summaryWork = null; }
+    }
 
     private void ExportPathChanged(object? sender, TextChangedEventArgs e) => UpdateDestination();
 
@@ -116,15 +159,19 @@ public partial class Export : UserControl
             Mod snapshot = owner.CreateExportSnapshot();
             string destination = ExportDestination.GetDirectory(ExportPathTextBox.Text ?? string.Empty, snapshot.Name);
             string parent = Path.GetDirectoryName(destination)!;
-            bool skipMp3 = false;
+            bool skipAudio = false;
             bool replace = Directory.Exists(destination);
-            ExportDestination.Validate(snapshot, destination, replace);
-            int mp3 = snapshot.MusicAlbums.Sum(album => album.Songs.Count(IsMp3));
-            if (mp3 > 0 && config.AskForConversionConfirm)
+            int audioConversions = await Task.Run(() =>
             {
-                DialogChoice choice = await CustomMessageBox.ShowConversionAsync(owner, mp3);
+                ExportDestination.Validate(snapshot, destination, replace);
+                return ModExporter.CountConversions(snapshot, cancellation.Token);
+            }, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            if (audioConversions > 0 && config.AskForConversionConfirm)
+            {
+                DialogChoice choice = await CustomMessageBox.ShowConversionAsync(owner, audioConversions);
                 if (choice == DialogChoice.Cancel) { FinishCanceled(); return; }
-                skipMp3 = choice == DialogChoice.SkipConversion;
+                skipAudio = choice == DialogChoice.SkipConversion;
                 if (choice == DialogChoice.ConvertDontAsk)
                 {
                     config.AskForConversionConfirm = false;
@@ -152,7 +199,11 @@ public partial class Export : UserControl
                 }
                 AppendLog(update.Message);
             });
-            ModExportOptions options = new(skipMp3, replace, RequireTracks: true);
+            ModExportOptions options = new(skipAudio, replace, RequireTracks: true,
+                VorbisQuality: VorbisQualityInput.Value ?? config.VorbisQuality,
+                ConversionGainDb: ConversionGainInput.Value ?? config.ConversionGainDb, Workers: config.AudioWorkers);
+            if (audioConversions > 0 && !skipAudio)
+                AppendLog($"Audio conversion: Vorbis quality {options.VorbisQuality:0.#}, gain {options.ConversionGainDb:0.#} dB.");
             ModExportResult result = await Task.Run(() => new ModExporter().ExportAsync(snapshot, destination,
                 ffmpegDirectory: config.FfmpegDirectory, cancellationToken: cancellation.Token, options: options, stageProgress: reporter));
             LastResult = result;
@@ -160,11 +211,13 @@ public partial class Export : UserControl
             ExportProgressBar.IsIndeterminate = false;
             ExportProgressBar.Value = 100;
             ExportPercentage.Text = "100%";
-            ExportStatus.Text = result.SkippedTracks == 0 ? "Export complete" : $"Export complete · {result.SkippedTracks} MP3 track reference(s) skipped";
-            AppendLog($"Export complete. {result.Albums} album(s), {result.Tracks} track(s), {result.ConvertedAudioFiles} converted audio file(s), {result.ConvertedCovers} converted cover(s).");
+            ExportStatus.Text = result.SkippedTracks == 0 ? "Export complete" : $"Export complete · {result.SkippedTracks} track reference(s) skipped";
+            AppendLog($"Export complete. {result.Albums} album(s), {result.Tracks} track(s), {result.CopiedAudioFiles} copied, {result.EncodedAudioFiles} newly encoded, {result.ReusedAudioFiles} reused audio file(s), {result.ConvertedCovers} converted cover(s).");
             if (result.RetainedBackupDirectory is not null)
                 AppendLog($"Previous export cleanup was incomplete. Remaining files are at {result.RetainedBackupDirectory}.");
             config.ExportDirectory = parent;
+            config.VorbisQuality = options.VorbisQuality;
+            config.ConversionGainDb = options.ConversionGainDb;
             SavePreferences();
             owner.Report($"Exported {snapshot.Name}.");
         }
@@ -201,6 +254,7 @@ public partial class Export : UserControl
         ExportPathTextBox.IsEnabled = !running;
         BrowseDirectoryButton.IsEnabled = !running;
         DefaultDirectoryButton.IsEnabled = !running;
+        AudioConversionSettings.IsEnabled = !running;
         CancelExportButton.IsEnabled = running;
         UpdateDestination();
     }
@@ -217,9 +271,16 @@ public partial class Export : UserControl
 
     private void AppendLog(string message)
     {
-        log.AppendLine(message);
-        ExportLogTextBlock.Text = log.ToString();
-        Dispatcher.UIThread.Post(() => ExportLogScrollView.ScrollToEnd(), DispatcherPriority.Background);
+        log.Enqueue(message);
+        while (log.Count > 250) log.Dequeue();
+        if (flushPending) return;
+        flushPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            flushPending = false;
+            ExportLogTextBlock.Text = string.Join(Environment.NewLine, log);
+            ExportLogScrollView.ScrollToEnd();
+        }, DispatcherPriority.Background);
     }
 
     private async void OpenOutput_Click(object? sender, RoutedEventArgs e)

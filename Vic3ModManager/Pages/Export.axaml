@@ -23,6 +23,14 @@
                     <TextBlock Classes="label" Text="Output folder" />
                     <SelectableTextBlock Grid.Column="1" x:Name="OutputPath" TextWrapping="Wrap" FontSize="13" Foreground="#D9D9D9" />
                 </Grid>
+                <Grid x:Name="AudioConversionSettings" ColumnDefinitions="Auto,120,Auto,120,*" ColumnSpacing="12" Margin="0,3,0,0">
+                    <TextBlock Classes="label" Text="Vorbis quality (−1 to 10)" VerticalAlignment="Center" />
+                    <NumericUpDown Grid.Column="1" x:Name="VorbisQualityInput" Minimum="-1" Maximum="10" Increment="0.5" FormatString="0.0" Value="9" />
+                    <TextBlock Grid.Column="2" Classes="label" Text="Conversion gain (dB)" VerticalAlignment="Center" />
+                    <NumericUpDown Grid.Column="3" x:Name="ConversionGainInput" Minimum="-12" Maximum="0" Increment="0.5" FormatString="0.0" Value="-2" />
+                    <TextBlock Grid.Column="4" Classes="muted" FontSize="12" VerticalAlignment="Center" Text="9 ≈ 320 kbps · 10 ≈ 500 kbps (stereo VBR)" />
+                </Grid>
+                <TextBlock Classes="muted" FontSize="12" Text="Project defaults apply to converted audio. Override quality or gain in Music Manager → Audio tuning." />
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,2,0,0">
                     <TextBlock x:Name="ConversionInfo" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" />
                     <Button Grid.Column="1" x:Name="CancelExportButton" Content="Cancel" Click="CancelExport_Click" IsEnabled="False" />

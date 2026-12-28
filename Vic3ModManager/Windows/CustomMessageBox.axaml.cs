@@ -44,12 +44,12 @@ public partial class CustomMessageBox : Window
         return new CustomMessageBox(title, message, options).ShowDialog<DialogChoice>(owner);
     }
 
-    public static Task<DialogChoice> ShowConversionAsync(Window owner, int mp3Tracks)
+    public static Task<DialogChoice> ShowConversionAsync(Window owner, int tracksToConvert)
     {
-        return ShowAsync(owner, "Convert music", $"{mp3Tracks} MP3 track reference(s) require conversion to OGG Vorbis using FFmpeg. Skipping conversion excludes these tracks from the exported music definitions and categories.",
+        return ShowAsync(owner, "Convert music", $"{tracksToConvert} track reference(s) require conversion to OGG Vorbis using FFmpeg. Skipping conversion excludes these tracks from the exported music definitions and categories.",
             new DialogOption("Convert", DialogChoice.Convert, true),
             new DialogOption("Convert, don't ask again", DialogChoice.ConvertDontAsk),
-            new DialogOption("Skip MP3 tracks", DialogChoice.SkipConversion),
+            new DialogOption("Skip tracks requiring conversion", DialogChoice.SkipConversion),
             new DialogOption("Cancel export", DialogChoice.Cancel));
     }
 

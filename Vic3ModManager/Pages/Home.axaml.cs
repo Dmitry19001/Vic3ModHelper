@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Vic3ModManager.Essentials;
+using Vic3ModManager.Media;
 
 namespace Vic3ModManager;
 
@@ -12,6 +13,8 @@ public partial class Home : UserControl
     private readonly AppConfig config = null!;
     private GameLanguageOption[] languages = GameLanguageOption.GetAll();
     private bool refreshing = true;
+    private ImagePreview? projectThumbnail;
+    private ImagePreview? installedThumbnail;
     private ProjectDraft baseline = new(string.Empty, string.Empty, "1.0", GameLanguages.DefaultLanguages.English);
 
     // The XAML loader also needs a parameterless constructor for design-time construction.
@@ -53,6 +56,7 @@ public partial class Home : UserControl
         baseline = ReadDraft();
         UpdateFormMode();
         RefreshSummary();
+        RefreshProjectThumbnail();
         refreshing = false;
         OnFormChanged();
     }
@@ -65,6 +69,8 @@ public partial class Home : UserControl
         SetDraft(NewDraft());
         baseline = ReadDraft();
         UpdateFormMode();
+        RefreshSummary();
+        RefreshProjectThumbnail();
         refreshing = false;
         OnFormChanged();
     }
@@ -117,6 +123,8 @@ public partial class Home : UserControl
     {
         string? selected = PreviousModsList.SelectedItem as string;
         string[] names = owner.Projects.GetAvailableMods();
+        RestoreBackup.IsVisible = Directory.Exists(owner.Projects.DirectoryPath) &&
+            Directory.EnumerateFiles(owner.Projects.DirectoryPath, "*_backup_*.json").Any(ProjectStore.IsBackup);
         PreviousModsList.ItemsSource = names;
         if (selected is not null && names.Contains(selected)) PreviousModsList.SelectedItem = selected;
         else if (ModManager.CurrentMod is { } current)
@@ -138,23 +146,85 @@ public partial class Home : UserControl
             InstalledModsList.SelectedItem = InstalledMods.FirstOrDefault(mod => mod.DirectoryPath == selected);
         }
         if (InstalledModsList.SelectedItem is null && InstalledMods.Count == 1) InstalledModsList.SelectedIndex = 0;
-        ImportSelectedButton.IsEnabled = InstalledModsList.SelectedItem is InstalledMusicMod;
+        RefreshInstalledThumbnail();
     }
 
-    internal void RefreshSummary()
+    internal void RefreshSummary(int? knownLanguages = null)
     {
         Mod? mod = ModManager.CurrentMod;
-        ProjectSummary.IsVisible = mod is not null;
-        if (mod is null) return;
+        ProjectSummary.IsVisible = mod is not null && !IsCreating;
+        if (mod is null || IsCreating) return;
 
         int tracks = mod.MusicAlbums.Sum(album => album.Songs.Count);
-        int languagesCount = LocalizationEditor.GetLanguages(mod).Count;
+        int languagesCount = knownLanguages ?? LocalizationEditor.GetLanguages(mod).Count;
         SummaryCounts.Text = $"{mod.MusicAlbums.Count} album(s) · {tracks} track(s) · {languagesCount} language(s)";
         SummaryAlbums.Text = mod.MusicAlbums.Count == 0 ? "No albums yet" : string.Join("  ·  ", mod.MusicAlbums.Select(album =>
             $"{album.Title.ToStringByLanguage(GameLanguages.GetProjectDefaultName(mod))} ({album.Songs.Count})"));
         SummarySource.IsVisible = !string.IsNullOrWhiteSpace(mod.SourceModDirectory);
         SummarySource.Text = mod.SourceModDirectory is null ? string.Empty : $"Imported from {mod.SourceModDirectory}";
         ToolTip.SetTip(SummarySource, mod.SourceModDirectory);
+    }
+
+    private void RefreshProjectThumbnail()
+    {
+        string? path = IsCreating ? null : ModThumbnail.GetProjectPath(ModManager.CurrentMod);
+        ProjectThumbnailPanel.IsVisible = SetThumbnail(ProjectThumbnailImage, ref projectThumbnail, path, out string status);
+        ProjectThumbnailStatus.Text = status;
+        ProjectThumbnailStatus.IsVisible = path is not null && projectThumbnail is null;
+    }
+
+    private void RefreshInstalledThumbnail()
+    {
+        if (InstalledThumbnailPanel is null || ImportSelectedButton is null) return;
+        var selected = InstalledModsList.SelectedItem as InstalledMusicMod;
+        ImportSelectedButton.IsEnabled = selected is not null;
+        InstalledThumbnailPanel.IsVisible = selected is not null;
+        string? path = selected is null ? null : ModThumbnail.FindInDirectory(selected.DirectoryPath);
+        InstalledThumbnailFrame.IsVisible = SetThumbnail(InstalledThumbnailImage, ref installedThumbnail, path, out string status);
+        InstalledThumbnailStatus.Text = status;
+    }
+
+    private static bool SetThumbnail(Image control, ref ImagePreview? preview, string? path, out string status)
+    {
+        if (path is not null && preview is not null && preview.Matches(new FileInfo(path)))
+        {
+            status = $"{preview.OriginalSize.Width} × {preview.OriginalSize.Height} px";
+            return true;
+        }
+        control.Source = null;
+        preview?.Dispose();
+        preview = null;
+        ToolTip.SetTip(control, null);
+        if (path is null)
+        {
+            status = "No preview image";
+            return false;
+        }
+        try
+        {
+            preview = ImagePreview.Load(new FileInfo(path));
+            control.Source = preview.Image;
+            status = $"{preview.OriginalSize.Width} × {preview.OriginalSize.Height} px";
+            ToolTip.SetTip(control, path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or
+            ArgumentException or NotSupportedException or InvalidOperationException)
+        {
+            status = "Preview image unavailable";
+            ToolTip.SetTip(control, exception.Message);
+            return false;
+        }
+    }
+
+    internal void DisposePreviews()
+    {
+        ProjectThumbnailImage.Source = null;
+        InstalledThumbnailImage.Source = null;
+        projectThumbnail?.Dispose();
+        installedThumbnail?.Dispose();
+        projectThumbnail = null;
+        installedThumbnail = null;
     }
 
     private void FormChanged(object? sender, TextChangedEventArgs e) => OnFormChanged();
@@ -173,8 +243,7 @@ public partial class Home : UserControl
     private void SavedSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
         LoadProjectButton.IsEnabled = PreviousModsList.SelectedItem is string;
 
-    private void InstalledSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
-        ImportSelectedButton.IsEnabled = InstalledModsList.SelectedItem is InstalledMusicMod;
+    private void InstalledSelectionChanged(object? sender, SelectionChangedEventArgs e) => RefreshInstalledThumbnail();
 
     private async void NewProject_Click(object? sender, RoutedEventArgs e) => await owner.RunOperationAsync(owner.BeginNewProjectAsync);
     private void CancelNew_Click(object? sender, RoutedEventArgs e) => ShowProject(ModManager.CurrentMod);
@@ -186,7 +255,10 @@ public partial class Home : UserControl
         if (PreviousModsList.SelectedItem is string project) await owner.RunOperationAsync(() => owner.OpenSavedProjectAsync(project));
     }
 
-    private async void BrowseProject_Click(object? sender, RoutedEventArgs e) => await owner.RunOperationAsync(owner.BrowseProjectAsync);
+    private async void BrowseProject_Click(object? sender, RoutedEventArgs e) => await owner.RunOperationAsync(() => owner.BrowseProjectAsync());
+
+    private async void RestoreBackup_Click(object? sender, RoutedEventArgs e) =>
+        await owner.RunOperationAsync(() => owner.BrowseProjectAsync(restoreBackup: true));
 
     private async void ImportSelected_Click(object? sender, RoutedEventArgs e)
     {
@@ -201,6 +273,7 @@ public partial class Home : UserControl
         {
             RefreshSavedProjects();
             RefreshInstalledMods();
+            RefreshProjectThumbnail();
             owner.Report("Project list refreshed.");
             return Task.CompletedTask;
         });

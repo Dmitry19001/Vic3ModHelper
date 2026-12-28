@@ -25,6 +25,7 @@ public partial class SettingsOverlay : UserControl
         config = preferences;
         loading = true;
         AskForConversionConfirm.IsChecked = config.AskForConversionConfirm;
+        ParallelAudio.IsChecked = config.ParallelAudio;
         AutoSaveSettings.IsChecked = config.AutoSaveIsEnabled;
         FfmpegDirectoryInput.Text = config.FfmpegDirectory ?? string.Empty;
         FfmpegStatus.IsVisible = false;
@@ -42,6 +43,7 @@ public partial class SettingsOverlay : UserControl
 
     internal bool HasChanges => config is not null &&
         (config.AskForConversionConfirm != (AskForConversionConfirm.IsChecked == true) ||
+         config.ParallelAudio != (ParallelAudio.IsChecked == true) ||
          config.AutoSaveIsEnabled != (AutoSaveSettings.IsChecked == true) ||
          config.ModDefaultLanguage != SelectedLanguage ||
          (config.FfmpegDirectory ?? string.Empty) != FfmpegDirectory);
@@ -66,8 +68,9 @@ public partial class SettingsOverlay : UserControl
     internal bool SavePreferences()
     {
         if (config is null) return false;
-        var previous = (config.AskForConversionConfirm, config.AutoSaveIsEnabled, config.ModDefaultLanguage, config.FfmpegDirectory);
+        var previous = (config.AskForConversionConfirm, config.AutoSaveIsEnabled, config.ModDefaultLanguage, config.FfmpegDirectory, config.ParallelAudio);
         config.AskForConversionConfirm = AskForConversionConfirm.IsChecked == true;
+        config.ParallelAudio = ParallelAudio.IsChecked == true;
         config.AutoSaveIsEnabled = AutoSaveSettings.IsChecked == true;
         config.ModDefaultLanguage = SelectedLanguage;
         config.FfmpegDirectory = FfmpegDirectory;
@@ -82,7 +85,7 @@ public partial class SettingsOverlay : UserControl
         }
         catch (Exception exception)
         {
-            (config.AskForConversionConfirm, config.AutoSaveIsEnabled, config.ModDefaultLanguage, config.FfmpegDirectory) = previous;
+            (config.AskForConversionConfirm, config.AutoSaveIsEnabled, config.ModDefaultLanguage, config.FfmpegDirectory, config.ParallelAudio) = previous;
             SettingsStatus.Text = $"Could not save settings: {exception.Message}";
             SettingsStatus.IsVisible = true;
             SaveButton.IsEnabled = true;
@@ -132,6 +135,11 @@ public partial class SettingsOverlay : UserControl
             FfmpegStatus.IsVisible = directory == FfmpegDirectory && IsVisible;
             CheckFfmpegButton.IsEnabled = true;
         }
+    }
+
+    private async void FmodPreview_Click(object? sender, RoutedEventArgs e)
+    {
+        if (owner is not null && config is not null) await new FmodPreviewWindow(config).ShowDialog(owner);
     }
 
     private void Save_Click(object? sender, RoutedEventArgs e) => SavePreferences();

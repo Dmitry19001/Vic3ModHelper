@@ -53,7 +53,7 @@ public static class ExportDestination
     }
 
     // Resolve existing ancestors as well as a terminal link so aliases cannot point into source media.
-    private static string ResolveLinks(string path)
+    internal static string ResolveLinks(string path)
     {
         string full = Path.GetFullPath(path);
         string root = Path.GetPathRoot(full)!;

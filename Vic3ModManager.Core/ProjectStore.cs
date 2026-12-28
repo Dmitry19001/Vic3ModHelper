@@ -29,9 +29,12 @@ public sealed class ProjectStore(string directory, string? legacyDirectory = nul
         if (!Directory.Exists(path)) return;
         foreach (string file in Directory.EnumerateFiles(path, "*.json"))
         {
-            names.Add(Path.GetFileNameWithoutExtension(file));
+            if (!IsBackup(file)) names.Add(Path.GetFileNameWithoutExtension(file));
         }
     }
+
+    public static bool IsBackup(string path) => System.Text.RegularExpressions.Regex.IsMatch(
+        Path.GetFileName(path), @"_backup_\d{8}_\d{6}_\d{3}_[a-fA-F0-9]{32}\.json$");
 
     public string GetPath(string modName)
     {
@@ -101,6 +104,10 @@ public sealed class ProjectStore(string directory, string? legacyDirectory = nul
         {
             throw new InvalidDataException($"'{source}' is missing the music albums collection of a Vic3ModManager project.");
         }
+
+        string? iteration = (string?)document.GetValue(nameof(Mod.ModStructureIteration), StringComparison.OrdinalIgnoreCase);
+        if (iteration is not (null or "1" or "2" or "3" or "4" or Mod.MOD_STUCTURE_ITERATION))
+            throw new InvalidDataException($"Unsupported project version '{iteration}'. Open this file with a compatible version of Vic3ModHelper. The original was left unchanged.");
 
         Mod mod = document.ToObject<Mod>() ?? throw new InvalidDataException($"Unable to read project '{source}'.");
 

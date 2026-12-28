@@ -13,11 +13,6 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <ProjectReference Include="../Vic3ModManager.Core/Vic3ModManager.Core.csproj" />
-    <None Update="Fixtures/silence.ogg" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/silence.mp3" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/cover.png" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/cover.dds" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/cover-alpha.png" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/cover.jpg" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

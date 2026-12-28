@@ -60,6 +60,8 @@ namespace Vic3ModManager
 
         // Relative game path from an existing mod, when imported.
         public string? MusicPath { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Audio.TrackTuning? Tuning { get; set; }
         public string? OriginalPath { get => originalPath; set => originalPath = value; }
         public int PauseFactor { get => pauseFactor; set => pauseFactor = value; }
         public bool CanBeInterrupted { get => canBeInterrupted; set => canBeInterrupted = value; }

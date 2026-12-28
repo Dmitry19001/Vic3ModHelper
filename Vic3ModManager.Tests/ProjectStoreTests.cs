@@ -86,12 +86,18 @@ public sealed class ProjectStoreTests
         Assert.False(AppConfig.Load(current).AutoSaveIsEnabled);
         Assert.Equal(string.Empty, config.FfmpegDirectory);
         Assert.Equal(string.Empty, config.ExportDirectory);
+        Assert.Equal(9m, config.VorbisQuality);
+        Assert.Equal(-2m, config.ConversionGainDb);
+        config.VorbisQuality = 8.5m;
+        config.ConversionGainDb = -3.5m;
         config.FfmpegDirectory = temp.GetPath("FFmpeg binaries");
         config.ExportDirectory = temp.GetPath("Victoria 3 mods");
         config.Save();
         AppConfig reopened = AppConfig.Load(current);
         Assert.Equal(config.FfmpegDirectory, reopened.FfmpegDirectory);
         Assert.Equal(config.ExportDirectory, reopened.ExportDirectory);
+        Assert.Equal(8.5m, reopened.VorbisQuality);
+        Assert.Equal(-3.5m, reopened.ConversionGainDb);
     }
 
     [Fact]

@@ -10,7 +10,8 @@
                         <Button Grid.Column="1" Content="Close" Click="Close_Click" />
                     </Grid>
                     <StackPanel Spacing="12">
-                        <CheckBox x:Name="AskForConversionConfirm" Content="Ask before converting MP3 to OGG" IsCheckedChanged="PreferenceChanged" />
+                        <CheckBox x:Name="AskForConversionConfirm" Content="Ask before converting audio to OGG" IsCheckedChanged="PreferenceChanged" />
+                        <CheckBox x:Name="ParallelAudio" Content="Process two audio files at a time" IsCheckedChanged="PreferenceChanged" />
                         <CheckBox x:Name="AutoSaveSettings" Content="Autosave settings" IsCheckedChanged="PreferenceChanged" />
                         <StackPanel Spacing="6">
                             <TextBlock Text="Default language for new mods" Classes="label" />
@@ -29,6 +30,7 @@
                             <TextBlock x:Name="FfmpegStatus" Classes="muted" IsVisible="False" FontSize="12" />
                         </StackPanel>
                     </StackPanel>
+                    <Button Content="Game audio preview…" Click="FmodPreview_Click" HorizontalAlignment="Stretch" />
                     <TextBlock Classes="muted" Text="Changes are saved automatically when autosave is enabled." />
                     <TextBlock x:Name="SettingsStatus" Classes="muted" IsVisible="False" />
                     <Button Classes="primary" x:Name="SaveButton" Content="Save settings" HorizontalAlignment="Right" Click="Save_Click" />

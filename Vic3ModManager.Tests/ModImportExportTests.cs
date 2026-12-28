@@ -38,7 +38,7 @@ public sealed class ModImportExportTests
             """);
         fixture.CopyAudio("music/album/song.ogg");
         fixture.WriteBytes("gfx/interface/illustrations/music_player/album_id.dds", File.ReadAllBytes(MediaConversionTests.Fixture("cover.dds")));
-        fixture.WriteBytes("thumbnail.png", [4, 5, 6]);
+        fixture.WriteBytes("thumbnail.png", File.ReadAllBytes(MediaConversionTests.Fixture("cover.png")));
     }
 
     [Fact]
@@ -69,11 +69,14 @@ public sealed class ModImportExportTests
         Assert.True(song.TriggerPrioOverride);
         Assert.False(song.Mood);
         Assert.Equal(["thumbnail.png"], project.AdditionalFiles);
+        Assert.Equal(fixture.GetPath("thumbnail.png"), ModThumbnail.GetProjectPath(project));
+        Assert.Equal(fixture.GetPath("thumbnail.png"), ModThumbnail.FindInDirectory(fixture.Root));
         Assert.Equal("other_text", Assert.Single(project.AdditionalLocalizationEntries).Key);
 
         var store = new ProjectStore(output.GetPath("projects"));
         store.Save(project);
         project = store.Load("Example_Radio");
+        Assert.Equal(fixture.GetPath("thumbnail.png"), ModThumbnail.GetProjectPath(project));
 
         var addedTitle = new LocalizableTextEntry("new_track")
         {
@@ -85,6 +88,7 @@ public sealed class ModImportExportTests
         new ModExporter().Export(project, exported);
         ModImportResult reopened = importer.Import(exported);
         Assert.Empty(reopened.Warnings);
+        Assert.Equal(Path.Combine(exported, ".metadata", "thumbnail.png"), ModThumbnail.GetProjectPath(reopened.Project));
         Assert.Equal(2, reopened.Project.MusicAlbums[0].Songs.Count);
         Assert.Equal("music_id", reopened.Project.MusicAlbums[0].Songs[0].Id);
         Assert.Equal("song_title", reopened.Project.MusicAlbums[0].Songs[0].Title!.Key);
@@ -92,8 +96,51 @@ public sealed class ModImportExportTests
         Assert.Equal("keep", (string?)reopened.Project.ImportedMetadata!["custom_field"]);
         Assert.Equal("Additional text", Assert.Single(reopened.Project.AdditionalLocalizationEntries).ToStringByLanguage("English"));
         Assert.Equal(File.ReadAllBytes(fixture.GetPath("thumbnail.png")), File.ReadAllBytes(Path.Combine(exported, "thumbnail.png")));
+        Assert.Equal(File.ReadAllBytes(fixture.GetPath("thumbnail.png")), File.ReadAllBytes(Path.Combine(exported, ".metadata", "thumbnail.png")));
         Assert.Equal(File.ReadAllBytes(fixture.GetPath("music/album/song.ogg")), File.ReadAllBytes(Path.Combine(exported, "music/album/song.ogg")));
         Assert.Equal(File.ReadAllBytes(album.CoverImagePath), File.ReadAllBytes(reopened.Project.MusicAlbums[0].CoverImagePath));
+    }
+
+    [Fact]
+    public void FindsModThumbnailsInSupportedLocationsAndHandlesMissingSources()
+    {
+        using var fixture = new TemporaryDirectory();
+        fixture.WriteBytes("gfx/thumbnail.png", [1]);
+        Assert.Null(ModThumbnail.FindInDirectory(fixture.Root));
+        string thumbnail = fixture.WriteBytes("Thumbnail.PNG", [1]);
+        Assert.Equal(thumbnail, ModThumbnail.FindInDirectory(fixture.Root));
+        var mod = new Mod("Radio", "Test", "1.0") { SourceModDirectory = fixture.Root, AdditionalFiles = ["Thumbnail.PNG", "gfx/thumbnail.png"] };
+        Assert.Equal(thumbnail, ModThumbnail.GetProjectPath(mod));
+        File.Delete(thumbnail);
+        Assert.Null(ModThumbnail.FindInDirectory(fixture.Root));
+        Assert.Equal(thumbnail, ModThumbnail.GetProjectPath(mod));
+        Assert.Null(ModThumbnail.GetProjectPath(new Mod("New mod", "Test", "1.0")));
+    }
+
+    [Fact]
+    public void PreservesDistinctWorkshopAndLauncherThumbnailsAndPrefersLauncher()
+    {
+        using var fixture = new TemporaryDirectory();
+        using var output = new TemporaryDirectory();
+        CreateFixture(fixture);
+        string launcher = fixture.WriteBytes(".metadata/Thumbnail.PNG", File.ReadAllBytes(MediaConversionTests.Fixture("cover-alpha.png")));
+        var importer = new ModImporter();
+        Mod mod = importer.Import(fixture.Root).Project;
+        Assert.Equal(launcher, ModThumbnail.GetProjectPath(mod));
+        Assert.Equal(launcher, ModThumbnail.FindInDirectory(fixture.Root));
+
+        string export = output.GetPath("with-both");
+        new ModExporter().Export(mod, export);
+        string exportedLauncher = Path.Combine(export, ".metadata", "thumbnail.png");
+        Assert.Equal(File.ReadAllBytes(launcher), File.ReadAllBytes(exportedLauncher));
+        Assert.Equal(File.ReadAllBytes(fixture.GetPath("thumbnail.png")), File.ReadAllBytes(Path.Combine(export, "thumbnail.png")));
+        Assert.Equal(exportedLauncher, ModThumbnail.GetProjectPath(importer.Import(export).Project));
+
+        File.Delete(fixture.GetPath("thumbnail.png"));
+        string launcherOnly = output.GetPath("launcher-only");
+        new ModExporter().Export(importer.Import(fixture.Root).Project, launcherOnly);
+        Assert.Equal(File.ReadAllBytes(launcher), File.ReadAllBytes(Path.Combine(launcherOnly, ".metadata", "thumbnail.png")));
+        Assert.False(File.Exists(Path.Combine(launcherOnly, "thumbnail.png")));
     }
 
     [Fact]

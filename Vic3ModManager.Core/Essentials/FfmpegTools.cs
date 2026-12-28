@@ -95,7 +95,7 @@ public static class FfmpegTools
     }
 
     internal static async Task<string> RunAsync(string executable, IEnumerable<string> arguments, string operation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<Stream, CancellationToken, Task>? readBinary = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var startInfo = new ProcessStartInfo(executable)
@@ -116,28 +116,32 @@ public static class FfmpegTools
             throw new IOException($"Could not run '{executable}': {exception.Message}", exception);
         }
 
-        Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
+        Task<string>? standardOutput = readBinary is null ? process.StandardOutput.ReadToEndAsync() : null;
         Task<string> standardError = process.StandardError.ReadToEndAsync();
         try
         {
+            if (readBinary is not null)
+                await readBinary(process.StandardOutput.BaseStream, cancellationToken).ConfigureAwait(false);
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch
         {
             try { process.Kill(entireProcessTree: true); }
             catch (Exception exception) when ((exception is InvalidOperationException or Win32Exception) && process.HasExited) { }
             await process.WaitForExitAsync().ConfigureAwait(false);
-            await Task.WhenAll(standardOutput, standardError).ConfigureAwait(false);
+            await standardError.ConfigureAwait(false);
+            if (standardOutput is not null) await standardOutput.ConfigureAwait(false);
             throw;
         }
 
-        string[] output = await Task.WhenAll(standardOutput, standardError).ConfigureAwait(false);
+        string error = await standardError.ConfigureAwait(false);
+        string output = standardOutput is null ? string.Empty : await standardOutput.ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (process.ExitCode != 0)
         {
-            string details = string.IsNullOrWhiteSpace(output[1]) ? output[0].Trim() : output[1].Trim();
+            string details = string.IsNullOrWhiteSpace(error) ? output.Trim() : error.Trim();
             throw new IOException($"{operation} failed (exit code {process.ExitCode}).\n{details}");
         }
-        return output[0];
+        return readBinary is null ? output : error;
     }
 }

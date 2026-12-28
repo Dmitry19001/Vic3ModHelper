@@ -4,6 +4,8 @@ using Newtonsoft.Json.Linq;
 
 namespace Vic3ModManager
 {
+    public sealed record ScriptExtension(bool Category, string? Owner, string? After, string Raw);
+
     /// <summary>
     /// Represents a mod.
     /// </summary>
@@ -43,11 +45,14 @@ namespace Vic3ModManager
         public GameLanguages.DefaultLanguages DefaultLanguage { get; set; }
         // Optional fields extend iteration 5 while keeping older project files readable.
         public string? CustomDefaultLanguage { get; set; }
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public Audio.AudioDefaults? AudioDefaults { get; set; }
         public List<string> LocalizationLanguages { get; set; } = [];
 
         // Existing game mods may include metadata and resources that must survive re-export.
         public JObject? ImportedMetadata { get; set; }
         public string? SourceModDirectory { get; set; }
+        public List<ScriptExtension> ScriptExtensions { get; set; } = [];
         public List<string> AdditionalFiles { get; set; } = [];
         public List<LocalizableTextEntry> AdditionalLocalizationEntries { get; set; } = [];
 

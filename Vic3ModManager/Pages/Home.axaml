@@ -16,15 +16,25 @@
                 <Border Classes="panel">
                     <StackPanel Spacing="12">
                         <TextBlock x:Name="FormTitle" Classes="section" Text="New mod" />
-                        <StackPanel Spacing="5">
-                            <TextBlock Classes="label" Text="Mod name" />
-                            <TextBox x:Name="ModName" PlaceholderText="My music mod" TextChanged="FormChanged" />
-                        </StackPanel>
-                        <StackPanel Spacing="5">
-                            <TextBlock Classes="label" Text="Description" />
-                            <TextBox x:Name="ModDescription" PlaceholderText="Describe your mod" AcceptsReturn="True"
-                                     TextWrapping="Wrap" MinHeight="86" TextChanged="FormChanged" />
-                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="12">
+                                <StackPanel Spacing="5">
+                                    <TextBlock Classes="label" Text="Mod name" />
+                                    <TextBox x:Name="ModName" PlaceholderText="My music mod" TextChanged="FormChanged" />
+                                </StackPanel>
+                                <StackPanel Spacing="5">
+                                    <TextBlock Classes="label" Text="Description" />
+                                    <TextBox x:Name="ModDescription" PlaceholderText="Describe your mod" AcceptsReturn="True"
+                                             TextWrapping="Wrap" MinHeight="86" TextChanged="FormChanged" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" x:Name="ProjectThumbnailPanel" Spacing="5" IsVisible="False" VerticalAlignment="Top">
+                                <TextBlock Classes="label" Text="Mod preview" />
+                                <Border Width="144" Height="144" Background="#292B2D" CornerRadius="5" ClipToBounds="True">
+                                    <Image x:Name="ProjectThumbnailImage" Stretch="Uniform" />
+                                </Border>
+                            </StackPanel>
+                        </Grid>
                         <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
                             <StackPanel Spacing="5">
                                 <TextBlock Classes="label" Text="Version" />
@@ -47,6 +57,7 @@
                             <TextBlock x:Name="SummaryAlbums" Classes="muted" FontSize="13" />
                             <TextBlock x:Name="SummarySource" Foreground="#B9BBBB" FontSize="12"
                                        TextTrimming="CharacterEllipsis" IsVisible="False" />
+                            <TextBlock x:Name="ProjectThumbnailStatus" Classes="muted" FontSize="12" IsVisible="False" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -64,16 +75,29 @@
                         <WrapPanel>
                             <Button x:Name="LoadProjectButton" Content="Load project" Click="LoadProject_Click" IsEnabled="False" />
                             <Button Content="Browse JSON…" Click="BrowseProject_Click" Margin="8,0,0,0" />
+                            <Button x:Name="RestoreBackup" Content="Restore backup…" IsVisible="False"
+                                    Click="RestoreBackup_Click" Margin="8,0,0,0" />
                         </WrapPanel>
                         <Border Height="1" Background="#545658" Margin="0,3" />
                         <TextBlock Classes="section" Text="Import existing mod" />
                         <TextBlock Classes="muted" Text="Select an installed music mod or browse its folder." />
                         <ComboBox x:Name="InstalledModsList" HorizontalAlignment="Stretch" PlaceholderText="Select installed music mod"
                                   SelectionChanged="InstalledSelectionChanged" />
-                        <WrapPanel>
-                            <Button Classes="primary" x:Name="ImportSelectedButton" Content="Import selected" Click="ImportSelected_Click" IsEnabled="False" />
-                            <Button Content="Browse folder…" Click="BrowseMod_Click" Margin="8,0,0,0" />
-                        </WrapPanel>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Border x:Name="InstalledThumbnailFrame" Width="104" Height="104" Background="#292B2D" CornerRadius="5" ClipToBounds="True" IsVisible="False">
+                                <Image x:Name="InstalledThumbnailImage" Stretch="Uniform" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                                <StackPanel x:Name="InstalledThumbnailPanel" IsVisible="False" Spacing="4">
+                                    <TextBlock Classes="label" Text="Mod preview" />
+                                    <TextBlock x:Name="InstalledThumbnailStatus" Classes="muted" FontSize="12" />
+                                </StackPanel>
+                                <WrapPanel>
+                                    <Button Classes="primary" x:Name="ImportSelectedButton" Content="Import selected" Click="ImportSelected_Click" IsEnabled="False" />
+                                    <Button Content="Browse folder…" Click="BrowseMod_Click" Margin="8,0,0,0" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </Border>
             </Grid>

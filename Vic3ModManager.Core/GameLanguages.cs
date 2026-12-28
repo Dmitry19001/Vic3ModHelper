@@ -34,6 +34,19 @@ namespace Vic3ModManager
             Turkish
         }
 
+        private static readonly Dictionary<string, DefaultLanguages> Aliases = BuildAliases();
+
+        private static Dictionary<string, DefaultLanguages> BuildAliases()
+        {
+            var aliases = new Dictionary<string, DefaultLanguages>(StringComparer.OrdinalIgnoreCase);
+            foreach (var language in Enum.GetValues<DefaultLanguages>())
+            {
+                if (language.ToIngameId() is not { } id) continue;
+                aliases[ToString(language)] = aliases[language.ToString()] = aliases[id] = aliases[id[2..]] = language;
+            }
+            return aliases;
+        }
+
         public static string? ToIngameId(this DefaultLanguages language)
         {
             return language switch
@@ -80,13 +93,9 @@ namespace Vic3ModManager
 
         public static string FromIngameId(string languageId)
         {
-            foreach (DefaultLanguages language in Enum.GetValues(typeof(DefaultLanguages)))
-            {
-                if (string.Equals(language.ToIngameId(), languageId, StringComparison.OrdinalIgnoreCase))
-                {
-                    return ToString(language);
-                }
-            }
+            if (Aliases.TryGetValue(languageId, out var language) &&
+                string.Equals(language.ToIngameId(), languageId, StringComparison.OrdinalIgnoreCase))
+                return ToString(language);
 
             return languageId.StartsWith("l_", StringComparison.OrdinalIgnoreCase)
                 ? languageId.Substring(2)
@@ -118,16 +127,7 @@ namespace Vic3ModManager
         public static DefaultLanguages ToDefaultLanguage(string? languageString)
         {
             string name = (languageString ?? string.Empty).Trim();
-            foreach (DefaultLanguages language in Enum.GetValues<DefaultLanguages>())
-            {
-                string? id = language.ToIngameId();
-                if (id is null) continue;
-                if (name.Equals(ToString(language), StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals(language.ToString(), StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals(id, StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals(id[2..], StringComparison.OrdinalIgnoreCase)) return language;
-            }
-            return DefaultLanguages.Custom;
+            return Aliases.GetValueOrDefault(name, DefaultLanguages.Custom);
         }
 
     }
